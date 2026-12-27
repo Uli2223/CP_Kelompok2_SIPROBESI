@@ -1,0 +1,63 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Supplier{% endblock %}
+{% block isi %}
+{% set boleh = session.role == 'admin' %}
+{{ k.judul('Supplier', 'Tambah Supplier' if boleh else None, url_for('admin.supplier_tambah')) }}
+<div class="grid-stat n3">
+  {{ k.kartu_isi('Total Supplier', ring.total) }}
+  {{ k.kartu_isi('Supplier Aktif', ring.aktif, 'hijau') }}
+  {{ k.kartu_isi('Supplier Nonaktif', ring.nonaktif, 'merah') }}
+</div>
+<div class="catatan"><i class="fa-solid fa-circle-info"></i>
+  <span><b>Aktif</b> = supplier yang masih bekerja sama dan muncul di form Barang Masuk. <b>Nonaktif</b> = supplier yang sedang vakum; riwayat dan barang yang pernah dipasok tetap tersimpan. Ubah statusnya lewat kolom <b>Status</b>.</span>
+</div>
+<form class="filter" method="get">
+  <input class="pil lebar" type="search" name="q" value="{{ q }}" placeholder="Cari Nama, Alamat, atau Kontak Supplier">
+  <select class="pil" name="status" onchange="this.form.submit()">
+    <option value="">Semua Status</option>
+    <option value="aktif" {{ 'selected' if status == 'aktif' }}>Aktif</option>
+    <option value="nonaktif" {{ 'selected' if status == 'nonaktif' }}>Nonaktif</option>
+  </select>
+  <button class="tombol pil" type="submit">Cari</button>
+  <a class="tombol pil" href="{{ request.path }}">Reset</a>
+</form>
+<section class="kartu tabel">
+  <div class="gulir">
+  <table class="data">
+    <thead><tr><th>No</th><th>Supplier</th><th>No. Telepon</th><th>Barang yang Dipasok</th><th>Pengiriman</th><th>Status</th><th>Aksi</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr class="{{ '' if r.aktif else 'baris-vakum' }}">
+        <td>{{ pg.offset + loop.index }}</td>
+        <td class="sel-nama"><b>{{ r.nama_supplier }}</b><small>{{ r.alamat or '-' }}</small></td>
+        <td>{{ r.no_hp }}</td>
+        <td class="sel-barang">
+          {% if r.barang %}
+            {% for nb in r.barang[:2] %}<span class="chip-barang">{{ nb }}</span>{% endfor %}
+            {% if r.barang|length > 2 %}<span class="chip-barang lebih" title="{{ r.barang[2:]|join(', ') }}">+{{ r.barang|length - 2 }} lainnya</span>{% endif %}
+          {% else %}<span class="redup">Belum ada</span>{% endif %}
+        </td>
+        <td class="sel-kirim"><b>{{ r.transaksi|ribuan }}x</b><small>{{ ('terakhir ' ~ (r.terakhir|tgl)) if r.terakhir else 'belum pernah' }}</small></td>
+        <td class="sel-status">
+          {% if boleh %}{{ k.status_supplier(r.id, r.aktif, r.nama_supplier, request.full_path) }}
+          {% else %}<span class="lencana {{ 'aman' if r.aktif else 'krisis' }}">{{ 'Aktif' if r.aktif else 'Nonaktif' }}</span>{% endif %}
+          {% if not r.aktif and r.status_diubah %}<small class="sejak">sejak {{ r.status_diubah.strftime('%d/%m/%Y') }}</small>{% endif %}
+        </td>
+        <td class="aksi">
+          {% if boleh %}
+          <a class="ikon-aksi {{ 'sorot' if not r.aktif }}" title="Lihat riwayat dan barang yang pernah dipasok" href="{{ url_for('admin.supplier_detail', id_=r.id) }}"><i class="fa-solid fa-clock-rotate-left"></i></a>
+          <a class="ikon-aksi" title="Ubah" href="{{ url_for('admin.supplier_ubah', id_=r.id) }}"><i class="fa-solid fa-pen"></i></a>
+          {{ k.hapus(url_for('admin.supplier_hapus', id_=r.id), r.nama_supplier, 'supplier') }}
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="kosong">Data supplier tidak ditemukan.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ k.paging(pg) }}
+</section>
+{% endblock %}

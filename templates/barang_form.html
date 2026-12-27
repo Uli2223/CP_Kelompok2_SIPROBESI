@@ -1,0 +1,64 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}{{ 'Ubah' if mode == 'ubah' else 'Tambah' }} Data Barang{% endblock %}
+{% block isi %}
+{{ k.judul(('Ubah' if mode == 'ubah' else 'Tambah') ~ ' Data Barang') }}
+{{ k.galat(err) }}
+<section class="kartu form-kartu">
+  <form method="post" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="baris-form">
+      <div class="medan">
+        <label for="kode_barang">Kode Barang</label>
+        <input class="isian" id="kode_barang" name="kode_barang" maxlength="20" value="{{ d.kode_barang or '' }}"
+               {{ 'readonly' if mode == 'ubah' }} {{ 'required' if mode == 'tambah' }} placeholder="contoh: BB-105">
+      </div>
+      <div class="medan">
+        <label for="nama_barang">Nama Barang</label>
+        <input class="isian" id="nama_barang" name="nama_barang" maxlength="100" value="{{ d.nama_barang or '' }}" required>
+      </div>
+      <div class="medan">
+        <label for="id_kategori">Kategori</label>
+        <select class="isian" id="id_kategori" name="id_kategori" required>
+          <option value="">Pilih kategori</option>
+          {% for c in kategori %}<option value="{{ c.id }}" {{ 'selected' if d.id_kategori|string == c.id|string }}>{{ c.nama }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="medan">
+        <label for="id_satuan">Satuan</label>
+        <select class="isian" id="id_satuan" name="id_satuan" required>
+          <option value="">Pilih satuan</option>
+          {% for c in satuan %}<option value="{{ c.id }}" {{ 'selected' if d.id_satuan|string == c.id|string }}>{{ c.nama }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="medan">
+        <label for="harga_beli">Harga Beli (Rp)</label>
+        <input class="isian" id="harga_beli" name="harga_beli" type="number" min="0" step="any" value="{{ d.harga_beli if d.harga_beli is not none }}" required>
+      </div>
+      <div class="medan">
+        <label for="harga_jual">Harga Jual (Rp)</label>
+        <input class="isian" id="harga_jual" name="harga_jual" type="number" min="0" step="any" value="{{ d.harga_jual if d.harga_jual is not none }}" required>
+      </div>
+      <div class="medan">
+        {% if mode == 'tambah' %}
+          <label for="stok">Stok Awal</label>
+          <input class="isian" id="stok" name="stok" type="number" min="0" step="1" value="{{ d.stok }}" required>
+        {% else %}
+          <label>Stok Saat Ini</label>
+          <input class="isian" value="{{ b.stok|ribuan }} {{ b.nama_satuan }}" readonly>
+          <small>Stok hanya berubah lewat Barang Masuk dan Penjualan.</small>
+        {% endif %}
+      </div>
+      <div class="medan">
+        <label for="stok_minimum">Stok Minimum</label>
+        <input class="isian" id="stok_minimum" name="stok_minimum" type="number" min="0" step="1" value="{{ d.stok_minimum }}" required>
+        <small>Peringatan muncul saat stok sama dengan atau di bawah angka ini.</small>
+      </div>
+    </div>
+    <div class="baris-tombol">
+      <button class="tombol utama" type="submit">Simpan</button>
+      <a class="tombol pil" href="{{ url_for('admin.barang_daftar') }}">Batal</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

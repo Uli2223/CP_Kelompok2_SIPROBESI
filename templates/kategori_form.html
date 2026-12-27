@@ -1,0 +1,38 @@
+
+{% extends 'base.html' %}
+
+{% block title %}{{ judul }} - SIPRO BESI{% endblock %}
+{% block page_title %}{{ judul }}{% endblock %}
+
+{% block content %}
+
+<div class="form-container">
+
+    <form method="POST">
+
+        <div class="form-group">
+            <label for="nama_kategori">Nama Kategori</label>
+
+            <input
+                type="text"
+                id="nama_kategori"
+                name="nama_kategori"
+                value="{{ data.nama_kategori if data else '' }}"
+                placeholder="Masukkan nama kategori"
+                required
+            >
+        </div>
+
+        <button type="submit" class="btn btn-primary">
+            Simpan
+        </button>
+
+        <a href="{{ url_for('kategori') }}" class="btn">
+            Kembali
+        </a>
+
+    </form>
+
+</div>
+
+{% endblock %}

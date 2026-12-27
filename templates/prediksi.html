@@ -1,0 +1,146 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Prediksi Stok{% endblock %}
+{% block isi %}
+{{ k.judul('Prediksi Stok') }}
+<div class="grid-stat n4">
+  {{ k.kartu_isi('Barang Dianalisis', ring.dianalisis) }}
+  {{ k.kartu_isi('Kebutuhan Meningkat', ring.meningkat, 'hijau') }}
+  {{ k.kartu_isi('Kebutuhan Stabil', ring.stabil, 'kuning') }}
+  {{ k.kartu_isi('Perlu Perhatian', ring.perlu, 'merah') }}
+</div>
+
+<h2 class="sub-besar">Parameter Prediksi</h2>
+<section class="kartu form-kartu lebar param">
+  <form method="post" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="baris-param" style="grid-template-columns:repeat(auto-fit,minmax(175px,1fr))">
+      <div class="medan"><label for="riwayat">Riwayat Penjualan</label>
+        <select class="isian" id="riwayat" name="riwayat">{% for v, t in riwayat_opsi %}<option value="{{ v }}" {{ 'selected' if v == riw }}>{{ t }}</option>{% endfor %}</select></div>
+      <div class="medan"><label for="horizon">Periode Prediksi</label>
+        <select class="isian" id="horizon" name="horizon">{% for v, t in horizon_opsi %}<option value="{{ v }}" {{ 'selected' if v == hor }}>{{ t }}</option>{% endfor %}</select></div>
+      <div class="medan"><label for="kategori">Kategori</label>
+        <select class="isian" id="kategori" name="kategori"><option value="">Semua kategori</option>
+          {% for c in kategori %}<option value="{{ c.id }}" {{ 'selected' if kat|string == c.id|string }}>{{ c.nama }}</option>{% endfor %}</select></div>
+      <div class="medan"><label for="barang">Barang <small>(opsional)</small></label>
+        <input class="isian" id="barang" name="barang" list="daftarBarang" value="{{ brg_teks }}" placeholder="Semua barang"></div>
+      <div class="medan"><label for="acuan">Tanggal Acuan <small>(opsional)</small></label>
+        <input class="isian" id="acuan" name="acuan" type="date" max="{{ tgl_maks }}" value="{{ acuan_teks }}" title="Kosongkan untuk memakai hari ini. Bila diisi, sistem menghitung dari data sebelum tanggal tersebut tanpa mengubah hasil perkiraan utama."></div>
+    </div>
+    <div class="baris-tombol">
+      <button class="tombol utama" type="submit"><i class="fa-solid fa-wand-magic-sparkles"></i> Jalankan Prediksi</button>
+      <a class="tombol pil" href="{{ u('prediksi_stok') }}">Reset</a>
+    </div>
+  </form>
+  <datalist id="daftarBarang">{% for b in barang_opsi %}<option value="{{ b.kode_barang }} | {{ b.nama_barang }}"></option>{% endfor %}</datalist>
+</section>
+
+{% if pesan %}<div class="pesan {{ jenis_pesan }}">{{ pesan }}</div>{% endif %}
+{% if anomali %}
+<div class="catatan peringatan-vakum" role="alert">
+  <i class="fa-solid fa-triangle-exclamation"></i>
+  <span><strong>Catatan data:</strong> jumlah barang terjual pada minggu lengkap terakhir (<b>{{ anomali.minggu_terakhir }} – {{ anomali.akhir_minggu }}</b>) hanya <b>{{ anomali.volume_terakhir|ribuan }} unit</b> — jauh lebih sedikit (turun <b>{{ anomali.penurunan_pct }}%</b>) dibanding biasanya (<b>{{ anomali.median_normal|ribuan }} unit/minggu</b>). Ini biasanya terjadi jika pencatatan transaksi belum sampai akhir minggu. Bila sedang mencoba dengan data lama, isi kolom <b>Tanggal Acuan</b> ke minggu terakhir yang catatannya lengkap.</span>
+</div>
+{% endif %}
+{% if acuan_teks and hasil %}
+<div class="catatan">
+  <i class="fa-solid fa-circle-info"></i>
+  <span>Sedang memakai <b>Tanggal Acuan {{ acuan_teks }}</b> (mode coba-coba). Angka di bawah hanya dihitung dari data sebelum tanggal tersebut dan <b>tidak mengubah</b> perkiraan yang dipakai di halaman Rekomendasi Restock.</span>
+</div>
+{% endif %}
+
+<h2 class="sub-besar">Ringkasan Hasil</h2>
+<section class="kartu form-kartu lebar insight">
+  {% if insight %}<p>{{ insight }}</p>
+  {% elif jalan %}<p>Prediksi belum dapat ditampilkan. Lihat keterangan di atas.</p>
+  {% else %}<p>Pilih parameter lalu tekan <strong>Jalankan Prediksi</strong>. Sistem membaca riwayat penjualan mingguan, memilih model peramalan terbaik untuk tiap barang, lalu memperkirakan kebutuhan pada periode berikutnya.</p>{% endif %}
+</section>
+
+{% if hasil %}
+<section class="kartu form-kartu lebar grafik-pred">
+  <div class="kepala-grafik"><h3 id="judulGrafik">Grafik</h3><span id="infoGrafik"></span></div>
+  <div class="kanvas-pred"><canvas id="grafikPred"></canvas></div>
+</section>
+
+<section class="kartu tabel">
+  <div class="gulir tinggi">
+  <table class="data" id="tabelPred">
+    <thead><tr><th>Barang</th><th class="kn">Stok</th><th class="kn" title="Rata-rata penjualan per minggu pada 4 minggu terakhir">Rata-rata/mgg</th><th class="kn">Prediksi {{ hor }} mgg</th><th class="kn" title="Prediksi dikurangi stok saat ini">Kurang</th><th>Tren</th><th class="kn">Akurasi</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for r in hasil %}
+      <tr data-i="{{ loop.index0 }}" class="baris-pilih {{ 'aktif' if loop.first }}" tabindex="0">
+        <td>{{ r.nama }}<br><small class="redup">{{ r.kode }} &middot; {{ r.model }}{% if r.horizon_disesuaikan %} &middot; diuji {{ r.uji_horizon }} mgg{% endif %}{% if r.model_dilewati %} &middot; ({{ r.model_dilewati|length }} cara belum cukup data){% endif %}</small></td>
+        <td class="kn">{{ r.stok|ribuan }} {{ r.satuan }}</td>
+        <td class="kn">{{ '%.1f'|format(r.rata_4_minggu) }}</td>
+        <td class="kn tebal">{{ r.total|ribuan }}</td>
+        <td class="kn {{ 'merah-teks tebal' if r.kekurangan }}">{{ r.kekurangan|ribuan }}</td>
+        <td>{% if r.tren == 'meningkat' %}<i class="fa-solid fa-arrow-trend-up hijau-ikon"></i> Meningkat{% elif r.tren == 'menurun' %}<i class="fa-solid fa-arrow-trend-down merah-teks"></i> Menurun{% else %}<i class="fa-solid fa-minus"></i> Stabil{% endif %}</td>
+        <td class="kn">{{ ('%d%%'|format((r.akurasi * 100)|round|int)) if r.akurasi is not none else '-' }}</td>
+        <td><span class="lencana {{ 'krisis' if r.perlu else 'aman' }}">{{ 'Perlu perhatian' if r.perlu else 'Stok cukup' }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <div class="tabel-kaki"><p class="info-total">Klik salah satu baris untuk melihat grafiknya. Hasil terbaru otomatis dipakai di halaman Rekomendasi Restock.</p></div>
+</section>
+{% endif %}
+
+<details class="kartu form-kartu lebar metode">
+  <summary>Cara kerja dan arti angka prediksi</summary>
+  <ol>
+    <li><strong>Data yang dibaca:</strong> penjualan dijumlahkan per minggu (Senin–Minggu). Minggu tanpa penjualan dihitung 0, dan minggu yang masih berjalan belum ikut dihitung supaya hasilnya adil.</li>
+    <li><strong>Syarat minimum:</strong> toko sudah memiliki catatan minimal 8 minggu penuh, dan barangnya pernah terjual di minimal 4 minggu berbeda.</li>
+    <li><strong>4 cara hitung yang dibandingkan:</strong> (1) rata-rata 4 minggu terakhir, (2) pembobotan lebih besar pada minggu terbaru (<em>Exponential Smoothing</em>), (3) garis tren naik/turun (<em>Regresi Linear</em>, maksimal 26 minggu terakhir), dan (4) pola 4 minggu sebelumnya (<em>Autoregresi Ridge</em>).</li>
+    <li><strong>Cara memilih yang paling cocok:</strong> sistem mencoba menebak beberapa minggu terakhir yang disembunyikan, lalu memilih cara hitung yang tebakannya paling dekat dengan penjualan sebenarnya. Untuk barang dengan catatan singkat, periode uji disesuaikan supaya tetap adil.</li>
+    <li><strong>Arti persen Akurasi:</strong> semakin mendekati 100%, semakin dekat perkiraan sistem dengan penjualan asli. Bila pada minggu-minggu yang diuji tidak ada penjualan sama sekali, kolom akan menampilkan tanda <code>-</code>.</li>
+    <li><strong>Perkiraan kebutuhan &amp; kurang:</strong> kebutuhan adalah total perkiraan selama periode yang dipilih (dibulatkan ke atas). Perkiraan kurang = kebutuhan dikurangi stok saat ini (0 jika stok masih cukup). Halaman ini hanya memberi saran dan tidak mengubah stok.</li>
+  </ol>
+</details>
+{% endblock %}
+{% block skrip %}
+{% if hasil %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.js') }}"></script>
+<script>
+(function () {
+  var H = {{ hasil|tojson }};
+  var chart = null;
+  function gambar(i) {
+    var r = H[i], n = r.riwayat.length;
+    var labels = r.label.concat(r.label_depan);
+    var aktual = r.riwayat.concat(r.ramalan.map(function () { return null; }));
+    var ramal = r.riwayat.map(function (v, j) { return j === n - 1 ? v : null; }).concat(r.ramalan);
+    document.getElementById('judulGrafik').textContent = 'Grafik: ' + r.nama;
+    var info = 'Cara hitung: ' + r.model
+      + (r.akurasi !== null ? ' · akurasi ' + Math.round(r.akurasi * 100) + '%' : ' · akurasi -')
+      + ' · diuji pada ' + r.uji_k + ' periode × ' + r.uji_horizon + ' minggu';
+    if (r.horizon_disesuaikan) info += ' (disesuaikan dari ' + r.horizon + ' minggu)';
+    if (r.model_dilewati && r.model_dilewati.length) info += ' · belum diuji: ' + r.model_dilewati.join(', ');
+    document.getElementById('infoGrafik').textContent = info;
+    if (chart) chart.destroy();
+    var w = window.warnaTema(); var abu = w.sub;
+    chart = new Chart(document.getElementById('grafikPred'), {
+      type: 'line',
+      data: {labels: labels, datasets: [
+        {label: 'Penjualan mingguan (aktual)', data: aktual, borderColor: '#5b79e0', backgroundColor: '#5b79e0', pointRadius: 2.5, borderWidth: 2, tension: 0.25},
+        {label: 'Prediksi', data: ramal, borderColor: '#e8b830', backgroundColor: '#e8b830', borderDash: [7, 5], pointRadius: 3.5, borderWidth: 2.5, tension: 0.25}
+      ]},
+      options: {responsive: true, maintainAspectRatio: false, spanGaps: false,
+        plugins: {legend: {labels: {color: w.teks, usePointStyle: true, boxWidth: 8, font: {size: 11}}}},
+        scales: {x: {ticks: {color: abu, font: {size: 9}, maxRotation: 90, minRotation: 0, autoSkip: true, maxTicksLimit: 18}, grid: {display: false}},
+                 y: {beginAtZero: true, ticks: {color: abu, precision: 0}, grid: {color: w.garis}}}}
+    });
+  }
+  document.querySelectorAll('#tabelPred tr.baris-pilih').forEach(function (tr) {
+    function pilih() {
+      document.querySelectorAll('#tabelPred tr.aktif').forEach(function (x) { x.classList.remove('aktif'); });
+      tr.classList.add('aktif'); gambar(parseInt(tr.dataset.i, 10));
+    }
+    tr.addEventListener('click', pilih);
+    tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') pilih(); });
+  });
+  gambar(0);
+})();
+</script>
+{% endif %}
+{% endblock %}

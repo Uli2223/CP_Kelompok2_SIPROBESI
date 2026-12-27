@@ -1,0 +1,54 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Penjualan{% endblock %}
+{% block isi %}
+{% set kasir_boleh = session.role == 'kasir' %}
+{{ k.judul('Penjualan', 'Transaksi Baru' if kasir_boleh else None, url_for('kasir.penjualan_baru')) }}
+{% if session.role == 'admin' %}
+<div class="tab-filter">
+  <a class="aktif" href="{{ url_for('admin.penjualan_daftar') }}">Penjualan Sistem (Kasir)</a>
+  <a href="{{ url_for('admin.buku_penjualan_daftar') }}">Buku Penjualan Asli (TB Fajar Baru)</a>
+</div>
+{% endif %}
+{% if not kasir_boleh %}
+<div class="catatan"><i class="fa-solid fa-circle-info"></i>
+  <span>Halaman ini hanya untuk <b>memantau</b> penjualan. Transaksi baru dicatat oleh <b>Kasir</b>; stok otomatis berkurang dan hasilnya muncul di sini. Klik ikon <i class="fa-solid fa-eye"></i> untuk melihat rincian tiap transaksi.</span>
+</div>
+{% endif %}
+<div class="grid-stat n4">
+  {{ k.kartu_isi('Penjualan Hari Ini', 0, '', ring.hari_rp|rupiah) }}
+  {{ k.kartu_isi('Transaksi Hari Ini', ring.hari_n) }}
+  {{ k.kartu_isi('Penjualan Bulan Ini', 0, '', ring.bulan_rp|rupiah) }}
+  {{ k.kartu_isi('Total Barang Terjual', ring.unit) }}
+</div>
+<form class="filter" method="get">
+  <input class="pil lebar" type="search" name="q" value="{{ q }}" placeholder="Cari Nomor Transaksi">
+  <select class="pil" name="kasir" onchange="this.form.submit()">
+    <option value="">Kasir</option>
+    {% for ks in kasir_opsi %}<option value="{{ ks.id }}" {{ 'selected' if kasir|string == ks.id|string }}>{{ ks.nama }}</option>{% endfor %}
+  </select>
+  <label class="pil tgl">Dari <input type="date" name="dari" value="{{ dari }}" onchange="this.form.submit()"></label>
+  <label class="pil tgl">Sampai <input type="date" name="sampai" value="{{ sampai }}" onchange="this.form.submit()"></label>
+  <button class="tombol pil" type="submit">Cari</button>
+  <a class="tombol pil" href="{{ request.path }}">Reset</a>
+</form>
+<section class="kartu tabel">
+  <div class="gulir">
+  <table class="data">
+    <thead><tr><th>No. Transaksi</th><th>Tanggal</th><th>Kasir</th><th class="kn">Jenis Barang</th><th class="kn">Total Unit</th><th class="kn">Total</th><th>Aksi</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.no_transaksi }}</td><td>{{ r.tanggal_transaksi|tgl }}</td><td>{{ r.kasir or '-' }}</td>
+        <td class="kn">{{ r.item|ribuan }}</td><td class="kn">{{ r.unit|ribuan }}</td><td class="kn tebal">{{ r.total_harga|rupiah }}</td>
+        <td class="aksi"><a class="ikon-aksi" title="Lihat detail" href="{{ u('penjualan_detail', no=r.no_transaksi) }}"><i class="fa-solid fa-eye"></i></a> <a class="ikon-aksi" title="Lihat / cetak struk" href="{{ u('penjualan_struk', no=r.no_transaksi) }}"><i class="fa-solid fa-receipt"></i></a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="kosong">Belum ada transaksi penjualan.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ k.paging(pg) }}
+</section>
+{% endblock %}

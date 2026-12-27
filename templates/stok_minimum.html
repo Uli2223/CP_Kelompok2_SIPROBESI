@@ -1,0 +1,55 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Stok Minimum{% endblock %}
+{% block isi %}
+{% set boleh = session.role == 'admin' %}
+{{ k.judul('Stok Minimum', 'Catat Barang Masuk' if boleh else None, url_for('admin.masuk_tambah')) }}
+<div class="grid-stat n4">
+  {{ k.kartu_isi('Total Barang', stok.total) }}
+  {{ k.kartu_isi('Di Atas Minimum', stok.aman, 'hijau') }}
+  {{ k.kartu_isi('Mendekati Minimum', stok.menipis, 'kuning') }}
+  {{ k.kartu_isi('Di Bawah Minimum', stok.krisis, 'merah') }}
+</div>
+<form class="filter" method="get">
+  <input class="pil lebar" type="search" name="q" value="{{ q }}" placeholder="Cari Barang">
+  <select class="pil" name="kategori" onchange="this.form.submit()">
+    <option value="">Kategori</option>
+    {% for c in kategori %}<option value="{{ c.id }}" {{ 'selected' if kat|string == c.id|string }}>{{ c.nama }}</option>{% endfor %}
+  </select>
+  <select class="pil" name="status" onchange="this.form.submit()">
+    <option value="">Semua Status</option>
+    <option value="perlu" {{ 'selected' if status == 'perlu' }}>Perlu Perhatian</option>
+    <option value="krisis" {{ 'selected' if status == 'krisis' }}>Di Bawah Minimum</option>
+    <option value="menipis" {{ 'selected' if status == 'menipis' }}>Mendekati Minimum</option>
+    <option value="aman" {{ 'selected' if status == 'aman' }}>Di Atas Minimum</option>
+  </select>
+  <select class="pil" name="urut" onchange="this.form.submit()">
+    <option value="selisih" {{ 'selected' if urut == 'selisih' }}>Paling dekat minimum</option>
+    <option value="stok_asc" {{ 'selected' if urut == 'stok_asc' }}>Stok paling sedikit</option>
+    <option value="nama" {{ 'selected' if urut == 'nama' }}>Urutkan: Nama</option>
+    <option value="kode" {{ 'selected' if urut == 'kode' }}>Urutkan: Kode</option>
+  </select>
+  <button class="tombol pil" type="submit">Cari</button>
+  <a class="tombol pil" href="{{ request.path }}">Reset</a>
+</form>
+<section class="kartu tabel">
+  <div class="gulir">
+  <table class="data">
+    <thead><tr><th>Kode</th><th>Nama Barang</th><th>Kategori</th><th class="kn">Stok</th><th class="kn">Minimum</th><th class="kn">Selisih</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for b in rows %}
+      <tr>
+        <td class="mono">{{ b.kode_barang }}</td><td>{{ b.nama_barang }}</td><td>{{ b.nama_kategori }}</td>
+        <td class="kn tebal">{{ b.stok|ribuan }} {{ b.nama_satuan }}</td><td class="kn">{{ b.stok_minimum|ribuan }}</td>
+        <td class="kn {{ 'merah-teks' if b.stok - b.stok_minimum <= 0 }}">{{ b.stok - b.stok_minimum }}</td>
+        <td>{{ k.lencana(b.status, 'minimum') }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="kosong">Tidak ada barang untuk filter ini.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ k.paging(pg) }}
+</section>
+{% endblock %}

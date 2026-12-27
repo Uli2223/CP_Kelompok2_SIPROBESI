@@ -1,0 +1,144 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Data Barang - SIPRO BESI{% endblock %}
+{% block page_title %}Data Barang{% endblock %}
+
+{% block content %}
+
+<div class="welcome">
+    <h2>Data Barang</h2>
+    <p>Daftar seluruh barang Toko Besi Fajar Baru Godean.</p>
+</div>
+
+<div class="table-container">
+
+    <div class="table-header">
+
+        <h3>Daftar Barang</h3>
+
+        <div class="table-actions">
+
+            <form action="/barang" method="GET" class="search-form">
+
+                <input
+                    type="text"
+                    name="cari"
+                    placeholder="Cari nama barang..."
+                    value="{{ keyword }}"
+                >
+
+                <button type="submit">Cari</button>
+
+            </form>
+
+            <a href="/barang/tambah" class="btn btn-primary">
+                + Tambah Barang
+            </a>
+
+        </div>
+
+    </div>
+
+    <div class="table-responsive">
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>No</th>
+                    <th>Kode Barang</th>
+                    <th>Nama Barang</th>
+                    <th>Kategori</th>
+                    <th>Satuan</th>
+                    <th>Stok</th>
+                    <th>Harga Beli</th>
+                    <th>Harga Jual</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for barang in data_barang %}
+
+                <tr>
+
+                    <td>{{ loop.index }}</td>
+
+                    <td>{{ barang.kode_barang }}</td>
+
+                    <td>{{ barang.nama_barang }}</td>
+
+                    <td>{{ barang.nama_kategori }}</td>
+
+                    <td>{{ barang.nama_satuan }}</td>
+
+                    <td>{{ barang.stok }}</td>
+
+                    <td>
+                        {% if barang.harga_beli is not none %}
+                            Rp {{ "{:,.0f}".format(barang.harga_beli) }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if barang.harga_jual is not none %}
+                            Rp {{ "{:,.0f}".format(barang.harga_jual) }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <td>
+
+                        <div class="action-buttons">
+
+                            <a
+                                href="/barang/edit/{{ barang.kode_barang }}"
+                                class="btn btn-warning">
+                                Edit
+                            </a>
+
+                            <form
+                                action="/barang/hapus/{{ barang.kode_barang }}"
+                                method="POST"
+                                onsubmit="return confirm('Yakin ingin menghapus barang ini?')">
+
+                                <button type="submit" class="btn btn-danger">
+                                    Hapus
+                                </button>
+
+                            </form>
+
+                        </div>
+
+                    </td>
+
+                </tr>
+
+                {% else %}
+
+                <tr>
+                    <td colspan="9" class="empty-data">
+                        Data barang tidak ditemukan.
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <p class="total-data">
+        Total data ditampilkan: {{ data_barang|length }} barang
+    </p>
+
+</div>
+
+{% endblock %}

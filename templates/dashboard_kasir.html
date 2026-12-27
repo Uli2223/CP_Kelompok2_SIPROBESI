@@ -1,0 +1,21 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Dashboard Kasir{% endblock %}
+{% block isi %}
+{{ k.judul('Dashboard Kasir', 'Transaksi Baru', url_for('kasir.penjualan_baru'), 'Pantau penjualan harian, ketersediaan stok, dan jadwal pengiriman proyek.') }}
+<div class="grid">
+  {{ k.stat('Total Barang', stok.total|ribuan, 'Jenis barang terdaftar') }}
+  {{ k.stat('Perlu Diperiksa', (stok.menipis + stok.krisis)|ribuan, stok.krisis|ribuan ~ ' di bawah min. · ' ~ stok.menipis|ribuan ~ ' menipis', 'fa-triangle-exclamation', 'kuning-ikon') }}
+  {{ k.stat('Penjualan Hari Ini', hari_ini.total|rupiah, hari_ini.jumlah|ribuan ~ ' transaksi') }}
+  {{ k.stat('Barang Terjual', hari_ini.qty|ribuan, hari_ini.jenis|ribuan ~ ' jenis barang hari ini') }}
+
+  {{ k.ringkasan_proyek_dashboard(proyek_ring, proyek_prioritas, proyek_shortfall) }}
+
+  {{ k.grafik('grafikTren', 'Penjualan 30 hari: ' ~ (t.total_penjualan|rupiah), 'Total transaksi: ' ~ (t.total_transaksi|ribuan)) }}
+  {{ k.status_persediaan(stok) }}
+
+  {{ k.stok_minimum(minimum) }}
+  {{ k.tabel_putih('Transaksi Terakhir', ['No. Transaksi', 'Tanggal', 'Total'], terakhir, 'Belum ada transaksi.', url_for('kasir.penjualan_daftar')) }}
+</div>
+{% endblock %}
+{% block skrip %}{{ k.skrip_grafik('grafikTren', grafik) }}{% endblock %}

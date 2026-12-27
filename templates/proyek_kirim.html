@@ -1,0 +1,136 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Catat Pengiriman · {{ p.nama_proyek }}{% endblock %}
+{% block isi %}
+{{ k.judul('Catat Pengiriman Bertahap', 'Kembali ke Proyek', u('proyek_detail', id_=p.id_proyek), p.kode_proyek ~ ' · ' ~ p.nama_proyek ~ ' · ' ~ p.alamat_lokasi) }}
+{{ k.galat(err) }}
+
+<div class="catatan">
+  <i class="fa-solid fa-circle-info"></i>
+  <span>Isi jumlah barang yang dikirim <strong>hari ini</strong> (boleh sebagian dulu). Saat disimpan, <strong>stok di toko otomatis berkurang</strong> dan langsung tercatat di <strong>Riwayat Mutasi Stok</strong> dengan nomor Surat Jalan.</span>
+</div>
+
+<section class="kartu form-kartu lebar">
+  <form method="post" id="formKirim" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="baris-param" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:18px">
+      <div class="medan">
+        <label for="tanggal_kirim">Tanggal Pengiriman</label>
+        <input class="isian" type="date" id="tanggal_kirim" name="tanggal_kirim" value="{{ tanggal_kirim }}" required>
+      </div>
+      <div class="medan">
+        <label for="penerima">Penerima di Lokasi <small>(opsional)</small></label>
+        <input class="isian" type="text" id="penerima" name="penerima" maxlength="100" value="{{ penerima }}" placeholder="Nama penerima / mandor">
+      </div>
+      <div class="medan">
+        <label for="catatan">Catatan Pengiriman <small>(opsional)</small></label>
+        <input class="isian" type="text" id="catatan" name="catatan" maxlength="255" value="{{ catatan }}" placeholder="Armada, no. plat, tahap kirim">
+      </div>
+    </div>
+
+    <div class="baris-tombol atas" style="margin-bottom:10px">
+      <h3 class="sub-judul" style="margin:0">Pilih Item yang Dikirim</h3>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="tombol kecil" id="isiMaks">Isi Maks. Sesuai Stok</button>
+        <button type="button" class="tombol kecil" id="kosongkan">Kosongkan</button>
+      </div>
+    </div>
+
+    <div class="gulir">
+      <table class="data tabel-form">
+        <thead>
+          <tr>
+            <th>Barang</th>
+            <th>Target</th>
+            <th class="kn">Sisa Kebutuhan</th>
+            <th class="kn">Stok Tersedia</th>
+            <th>Kesiapan</th>
+            <th style="width:150px">Kirim Sekarang</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for it in items %}
+          {% set maks_bisa = [it.sisa, it.stok]|min %}
+          <tr class="{{ 'baris-terlambat' if it.status_kirim == 'terlambat' else ('baris-kurang' if it.status_stok == 'kurang' else '') }}">
+            <td class="sel-nama">
+              <b>{{ it.nama_barang }}</b>
+              <small class="mono">{{ it.kode_barang }} · Sudah kirim {{ it.qty_dikirim|ribuan }}/{{ it.qty_diminta|ribuan }} {{ it.nama_satuan }}</small>
+            </td>
+            <td class="tabular">
+              {{ it.tanggal_target|tgl }}
+              {% if it.status_kirim == 'terlambat' %}<br><small class="merah-teks">Terlambat {{ it.terlambat_hari }}h</small>{% endif %}
+            </td>
+            <td class="kn tebal">{{ it.sisa|ribuan }} {{ it.nama_satuan }}</td>
+            <td class="kn {{ 'merah-teks tebal' if it.stok < it.sisa else '' }}">{{ it.stok|ribuan }} {{ it.nama_satuan }}</td>
+            <td>
+              {% if it.stok <= 0 %}
+                <span class="lencana krisis">Stok Kosong</span>
+              {% elif it.status_stok == 'kurang' %}
+                <span class="lencana kurang">Kurang {{ it.kurang|ribuan }}</span>
+              {% else %}
+                <span class="lencana aman">Aman</span>
+              {% endif %}
+            </td>
+            <td>
+              <input class="isian input-kirim" type="number" min="0" max="{{ maks_bisa if maks_bisa > 0 else 0 }}" step="1"
+                     name="qty_{{ it.id_item }}" data-maks="{{ maks_bisa if maks_bisa > 0 else 0 }}"
+                     value="{{ nilai.get(it.id_item, '') }}" placeholder="0" {{ 'disabled' if maks_bisa <= 0 }}>
+              <small class="redup">Maks: {{ maks_bisa if maks_bisa > 0 else 0 }} {{ it.nama_satuan }}</small>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="baris-tombol" style="justify-content:space-between;padding-top:16px;border-top:1px solid var(--border)">
+      <p class="total">Total unit dikirim sekarang: <strong id="totalKirim">0</strong> unit</p>
+      <div style="display:flex;gap:10px">
+        <a class="tombol" href="{{ u('proyek_detail', id_=p.id_proyek) }}">Batal</a>
+        <button type="submit" class="tombol utama"><i class="fa-solid fa-check"></i> Simpan Pengiriman &amp; Kurangi Stok</button>
+      </div>
+    </div>
+  </form>
+</section>
+{% endblock %}
+{% block skrip %}
+<script>
+(function () {
+  var inputs = Array.prototype.slice.call(document.querySelectorAll('.input-kirim'));
+  var totalEl = document.getElementById('totalKirim');
+  function hitung() {
+    var t = 0;
+    inputs.forEach(function (inp) {
+      if (inp.disabled) return;
+      var v = parseInt(inp.value, 10) || 0;
+      t += Math.max(0, v);
+    });
+    totalEl.textContent = t.toLocaleString('id-ID');
+  }
+  inputs.forEach(function (inp) { inp.addEventListener('input', hitung); });
+  document.getElementById('isiMaks').addEventListener('click', function () {
+    inputs.forEach(function (inp) {
+      if (!inp.disabled) inp.value = inp.dataset.maks;
+    });
+    hitung();
+  });
+  document.getElementById('kosongkan').addEventListener('click', function () {
+    inputs.forEach(function (inp) { if (!inp.disabled) inp.value = ''; });
+    hitung();
+  });
+  document.getElementById('formKirim').addEventListener('submit', function (e) {
+    var total = 0;
+    inputs.forEach(function (inp) { if (!inp.disabled) total += (parseInt(inp.value, 10) || 0); });
+    if (total <= 0) {
+      e.preventDefault();
+      alert('Isi jumlah kirim lebih dari 0 minimal pada satu barang.');
+      return;
+    }
+    if (!confirm('Konfirmasi pengiriman ' + total.toLocaleString('id-ID') + ' unit? Stok barang akan langsung berkurang.')) {
+      e.preventDefault();
+    }
+  });
+  hitung();
+})();
+</script>
+{% endblock %}

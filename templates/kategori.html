@@ -1,0 +1,66 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Data Kategori - SIPRO BESI{% endblock %}
+{% block page_title %}Data Kategori{% endblock %}
+
+{% block content %}
+
+<div class="table-container">
+
+    <div class="table-actions">
+        <a href="{{ url_for('tambah_kategori') }}" class="btn btn-primary">
+            + Tambah Kategori
+        </a>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>No</th>
+                <th>ID Kategori</th>
+                <th>Nama Kategori</th>
+                <th>Aksi</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for kategori in data_kategori %}
+            <tr>
+                <td>{{ loop.index }}</td>
+                <td>{{ kategori.id_kategori }}</td>
+                <td>{{ kategori.nama_kategori }}</td>
+
+                <td>
+                    <div class="action-buttons">
+
+                        <a href="{{ url_for('edit_kategori', id_kategori=kategori.id_kategori) }}"
+                           class="btn btn-warning">
+                            Edit
+                        </a>
+
+                        <form action="{{ url_for('hapus_kategori', id_kategori=kategori.id_kategori) }}"
+                              method="POST"
+                              onsubmit="return confirm('Yakin ingin menghapus kategori ini?')">
+
+                            <button type="submit" class="btn btn-danger">
+                                Hapus
+                            </button>
+
+                        </form>
+
+                    </div>
+                </td>
+            </tr>
+
+            {% else %}
+            <tr>
+                <td colspan="4">Belum ada data kategori.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+</div>
+
+{% endblock %}

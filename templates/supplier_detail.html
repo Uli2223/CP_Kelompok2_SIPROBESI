@@ -1,0 +1,63 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Detail Supplier{% endblock %}
+{% block isi %}
+{{ k.judul('Detail Supplier', 'Kembali', url_for('admin.supplier_daftar')) }}
+<div class="grid-stat n4">
+  {{ k.kartu_isi('Total Penerimaan', ring.transaksi) }}
+  {{ k.kartu_isi('Jenis Barang Dipasok', ring.jenis) }}
+  {{ k.kartu_isi('Total Pembelian', 0, '', ring.biaya|rupiah) }}
+  {{ k.kartu_isi('Kiriman Terakhir', 0, '', ring.terakhir|tgl) }}
+</div>
+{% if not sp.aktif %}
+<div class="catatan peringatan-vakum"><i class="fa-solid fa-circle-pause"></i>
+  <span>Supplier ini <b>nonaktif</b>{% if sp.status_diubah %} sejak {{ sp.status_diubah.strftime('%d/%m/%Y') }}{% endif %}{% if ring.terakhir %}; pengiriman terakhir {{ ring.terakhir|tgl }}{% endif %}. Tidak muncul di form Barang Masuk sampai diaktifkan kembali. Riwayat di bawah tetap tersimpan.</span>
+</div>
+{% endif %}
+<section class="kartu form-kartu lebar rincian">
+  <dl class="info">
+    <div><dt>Nama Supplier</dt><dd>{{ sp.nama_supplier }}</dd></div>
+    <div><dt>Status</dt><dd>{{ k.status_supplier(sp.id_supplier, sp.aktif, sp.nama_supplier, request.path) }}</dd></div>
+    <div><dt>No. Telepon</dt><dd>{{ sp.no_hp or '-' }}</dd></div>
+    <div><dt>Alamat</dt><dd>{{ sp.alamat or '-' }}</dd></div>
+  </dl>
+  <div class="baris-tombol">
+    <a class="tombol pil" href="{{ url_for('admin.supplier_ubah', id_=sp.id_supplier) }}"><i class="fa-solid fa-pen"></i> Ubah Data</a>
+  </div>
+</section>
+<section class="kartu tabel">
+  <h3 id="barang">Barang yang Pernah Dipasok</h3>
+  <div class="gulir">
+  <table class="data">
+    <thead><tr><th>Kode</th><th>Barang</th><th class="kn">Total Unit</th><th class="kn">Total Biaya</th><th>Terakhir Dikirim</th></tr></thead>
+    <tbody>
+    {% for b in barang %}
+      <tr><td>{{ b.kode_barang }}</td><td>{{ b.nama_barang }}</td><td class="kn">{{ b.unit|ribuan }} {{ b.nama_satuan }}</td>
+          <td class="kn tebal">{{ b.biaya|rupiah }}</td><td>{{ b.terakhir|tgl }}</td></tr>
+    {% else %}
+      <tr><td colspan="5" class="kosong">Belum ada barang yang dipasok.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+<section class="kartu tabel">
+  <h3 id="riwayat">Riwayat Penerimaan Barang</h3>
+  <div class="gulir">
+  <table class="data">
+    <thead><tr><th>No. Transaksi</th><th>Tanggal</th><th class="kn">Jenis Barang</th><th class="kn">Total Unit</th><th class="kn">Total Biaya</th><th>Dicatat Oleh</th><th>Aksi</th></tr></thead>
+    <tbody>
+    {% for m in masuk %}
+      <tr><td>{{ 'BM-%04d'|format(m.id_barang_masuk) }}</td><td>{{ m.tanggal_masuk|tgl }}</td>
+          <td class="kn">{{ m.item|ribuan }}</td><td class="kn">{{ m.unit|ribuan }}</td><td class="kn tebal">{{ m.total_biaya|rupiah }}</td>
+          <td>{{ m.pencatat or '-' }}</td>
+          <td class="aksi"><a class="ikon-aksi" title="Lihat detail" href="{{ url_for('admin.masuk_detail', id_=m.id_barang_masuk) }}"><i class="fa-solid fa-eye"></i></a></td></tr>
+    {% else %}
+      <tr><td colspan="7" class="kosong">Belum ada penerimaan barang.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ k.paging(pg) }}
+</section>
+{% endblock %}

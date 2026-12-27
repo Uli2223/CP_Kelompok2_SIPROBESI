@@ -1,0 +1,33 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Detail Mutasi Stok{% endblock %}
+{% block isi %}
+{% set masuk = r.jenis_perubahan == 'masuk' %}
+{{ k.judul('Detail Mutasi Stok', 'Kembali', u('riwayat')) }}
+<div class="grid-stat n4">
+  {{ k.kartu_isi('Stok Sebelum', r.stok_sebelum) }}
+  {{ k.kartu_isi('Perubahan', 0, 'hijau' if masuk else 'kuning', ('+' if masuk else '-') ~ (r.jumlah|ribuan)) }}
+  {{ k.kartu_isi('Stok Sesudah', r.stok_sesudah) }}
+  {{ k.kartu_isi('Stok Saat Ini', r.stok_kini) }}
+</div>
+{% set is_sj = r.referensi and r.referensi.startswith('SJ-') %}
+{% set sj_id = id_pengiriman_sj(r.referensi) if is_sj else none %}
+<section class="kartu form-kartu lebar rincian">
+  <dl class="info">
+    <div><dt>Waktu</dt><dd>{{ r.tanggal|waktu }}</dd></div>
+    <div><dt>Jenis</dt><dd><span class="lencana {{ 'aman' if masuk else 'menipis' }}">{{ 'Masuk' if masuk else 'Keluar' }}</span></dd></div>
+    <div><dt>Sumber</dt><dd>{{ 'Pengiriman Proyek' if is_sj else sumber }}</dd></div>
+    <div><dt>No. Referensi</dt><dd class="mono">{{ r.referensi or '-' }}</dd></div>
+    <div><dt>Kode Barang</dt><dd class="mono">{{ r.kode_barang }}</dd></div>
+    <div><dt>Nama Barang</dt><dd>{{ r.nama_barang }}</dd></div>
+    <div><dt>Kategori</dt><dd>{{ r.nama_kategori }}</dd></div>
+    <div><dt>Satuan</dt><dd>{{ r.nama_satuan }}</dd></div>
+    <div><dt>Stok Minimum</dt><dd>{{ r.stok_minimum|ribuan }}</dd></div>
+  </dl>
+  <div class="baris-tombol">
+    {% if tautan %}<a class="tombol utama" href="{{ tautan }}">Lihat Transaksi {{ r.referensi }}</a>
+    {% elif sj_id %}<a class="tombol utama" href="{{ u('proyek_surat_jalan', id_pengiriman=sj_id) }}">Lihat Surat Jalan {{ r.referensi }}</a>{% endif %}
+    <a class="tombol" href="{{ u('kartu_stok', barang=r.kode_barang) }}">Buka Kartu Stok</a>
+  </div>
+</section>
+{% endblock %}

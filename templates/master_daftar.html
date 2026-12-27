@@ -1,0 +1,43 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}{{ c.judul }}{% endblock %}
+{% block isi %}
+{% set boleh = session.role == 'admin' %}
+{{ k.judul(c.judul, ('Tambah ' ~ c.judul) if boleh else None, url_for('admin.' ~ jenis ~ '_tambah')) }}
+<div class="grid-stat n3">
+  {{ k.kartu_isi(c.l_total, ring.total) }}
+  {{ k.kartu_isi(c.l_aktif, ring.aktif, 'hijau') }}
+  {{ k.kartu_isi(c.l_kosong, ring.kosong, 'merah') }}
+</div>
+<form class="filter" method="get">
+  <input class="pil lebar" type="search" name="q" value="{{ q }}" placeholder="Cari {{ c.tunggal }}">
+  <select class="pil" name="status" onchange="this.form.submit()">
+    <option value="">Status {{ c.tunggal }}</option>
+    <option value="aktif" {{ 'selected' if status == 'aktif' }}>Dipakai barang</option>
+    <option value="kosong" {{ 'selected' if status == 'kosong' }}>Belum dipakai</option>
+  </select>
+  <button class="tombol pil" type="submit">Cari</button>
+  <a class="tombol pil" href="{{ request.path }}">Reset</a>
+</form>
+<section class="kartu tabel">
+  <div class="gulir">
+  <table class="data">
+    <thead><tr><th>No</th><th>Nama {{ c.tunggal }}</th><th class="kn">Jumlah Barang</th>{% if boleh %}<th>Aksi</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ pg.offset + loop.index }}</td><td>{{ r.nama }}</td><td class="kn tebal">{{ r.jumlah|ribuan }}</td>{% if boleh %}
+        <td class="aksi">
+          <a class="ikon-aksi" title="Ubah" href="{{ url_for('admin.' ~ jenis ~ '_ubah', id_=r.id) }}"><i class="fa-solid fa-pen"></i></a>
+          {{ k.hapus(url_for('admin.' ~ jenis ~ '_hapus', id_=r.id), r.nama, c.tunggal|lower) }}
+        </td>{% endif %}
+      </tr>
+    {% else %}
+      <tr><td colspan="{{ 4 if boleh else 3 }}" class="kosong">Data tidak ditemukan.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ k.paging(pg) }}
+</section>
+{% endblock %}

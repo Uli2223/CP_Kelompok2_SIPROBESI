@@ -1,0 +1,7 @@
+1. Backup folder C:\sipro_besi, lalu ekstrak zip ini ke sana (timpa file lama).
+2. XAMPP: Start MySQL. Tutup aplikasi bila masih jalan (Ctrl+C).
+3. python -m pip install -r requirements.txt
+4. python pasang_data.py     (cukup sekali)
+5. python app.py             lalu buka http://127.0.0.1:5001, jalankan Prediksi Stok.
+
+Catatan: data penjualan yang dimasukkan sebagian besar estimasi, dan harga/stok belum dikonfirmasi pemilik.

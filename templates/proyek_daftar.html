@@ -1,0 +1,189 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Proyek &amp; Pengiriman{% endblock %}
+{% block isi %}
+{% set boleh_kelola = session.role == 'admin' %}
+{% set boleh_kirim = session.role in ('admin', 'kasir') %}
+
+<div class="baris-judul">
+  <div class="judul-wrap">
+    <h1 class="judul-halaman">Proyek &amp; Pengiriman</h1>
+    <p class="sub-halaman">Kelola pesanan bahan bangunan proyek, jadwal kirim bertahap, keterlambatan, dan kesiapan stok fisik.</p>
+  </div>
+  <div class="aksi-judul">
+    <a class="tombol" href="{{ u('proyek_jadwal') }}"><i class="fa-solid fa-truck-fast"></i> Jadwal &amp; Stok</a>
+    {% if boleh_kelola %}
+      <a class="tombol utama" href="{{ url_for('admin.proyek_tambah') }}"><i class="fa-solid fa-plus"></i> Tambah Proyek</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid-stat n4">
+  {{ k.kartu_isi('Proyek Aktif', ring.aktif, 'hijau') }}
+  {{ k.kartu_isi('Pengiriman Terlambat', ring.terlambat, 'merah' if ring.terlambat else '') }}
+  {{ k.kartu_isi('Barang Stok Kurang (7 hr)', ring.barang_shortfall, 'kuning' if ring.barang_shortfall else '') }}
+  {{ k.kartu_isi('Total Proyek', ring.total, 'biru') }}
+</div>
+
+{% if shortfall or prioritas %}
+<div class="split-2">
+  <section class="kartu tabel">
+    <div class="tabel-kepala">
+      <span><i class="fa-solid fa-clock redup"></i> Jadwal Prioritas (Terlambat / 7 Hari)</span>
+      <a href="{{ u('proyek_jadwal') }}" style="font-size:12px;color:var(--accent);text-decoration:none;font-weight:600">Lihat semua</a>
+    </div>
+    <div class="gulir">
+      <table class="data">
+        <thead><tr><th>Proyek / Barang</th><th>Target</th><th class="kn">Sisa</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        {% for it in prioritas[:5] %}
+          <tr class="{{ 'baris-terlambat' if it.status_kirim == 'terlambat' else ('baris-kurang' if it.status_stok == 'kurang' else '') }}">
+            <td style="white-space:normal">
+              <strong>{{ it.nama_barang }}</strong>
+              <br><small class="redup">{{ it.nama_proyek }} &middot; {{ it.nama_pic }}</small>
+            </td>
+            <td class="tabular">{{ it.tanggal_target|tgl }}</td>
+            <td class="kn tebal">{{ it.sisa|ribuan }} {{ it.nama_satuan }}</td>
+            <td>
+              {% if it.status_kirim == 'terlambat' %}
+                <span class="lencana terlambat">Terlambat {{ it.terlambat_hari }}h</span>
+              {% endif %}
+              {% if it.status_stok == 'kurang' %}
+                <span class="lencana kurang">Kurang {{ it.kurang|ribuan }}</span>
+              {% elif it.status_kirim != 'terlambat' %}
+                <span class="lencana {{ it.status_kirim }}">{{ it.label_kirim }}</span>
+              {% endif %}
+            </td>
+            <td class="aksi"><a class="tombol kecil" href="{{ u('proyek_detail', id_=it.id_proyek) }}">Buka</a></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="kosong">Tidak ada jadwal mendesak saat ini.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="kartu kartu-shortfall">
+    <div class="kartu-kepala">
+      <h3><i class="fa-solid fa-triangle-exclamation kuning-ikon"></i> Total Kekurangan Stok (7 Hari)</h3>
+      <a href="{{ u('proyek_jadwal', filter='kurang') }}">Detail</a>
+    </div>
+    {% if shortfall %}
+      <ul class="daftar-shortfall">
+      {% for sf in shortfall %}
+        <li>
+          <div>
+            <b>{{ sf.nama_barang }}</b>
+            <small>Stok: {{ sf.stok|ribuan }} {{ sf.nama_satuan }} &middot; Butuh: {{ sf.total_butuh|ribuan }} ({{ sf.jml_proyek }} proyek)</small>
+          </div>
+          <span class="angka-kurang">Kurang {{ sf.kurang|ribuan }}</span>
+        </li>
+      {% endfor %}
+      </ul>
+    {% else %}
+      <p class="redup" style="margin:6px 0 0;font-size:12.5px">Stok fisik saat ini mencukupi seluruh kebutuhan proyek yang jatuh tempo dalam 7 hari ke depan.</p>
+    {% endif %}
+  </section>
+</div>
+{% endif %}
+
+<form class="filter" method="get">
+  <input class="pil lebar" type="search" name="q" value="{{ q }}" placeholder="Cari nama proyek, kode, penanggung jawab, atau barang...">
+  <select class="pil" name="status" onchange="this.form.submit()">
+    <option value="">Semua Status</option>
+    {% for st in status_opsi %}
+      <option value="{{ st }}" {{ 'selected' if status == st }}>{{ st }}</option>
+    {% endfor %}
+  </select>
+  <select class="pil" name="kondisi" onchange="this.form.submit()">
+    <option value="">Semua Kondisi</option>
+    <option value="terlambat" {{ 'selected' if kondisi == 'terlambat' }}>Ada Terlambat</option>
+    <option value="kurang" {{ 'selected' if kondisi == 'kurang' }}>Ada Stok Kurang</option>
+    <option value="aman" {{ 'selected' if kondisi == 'aman' }}>Jadwal Aman</option>
+    <option value="selesai" {{ 'selected' if kondisi == 'selesai' }}>Semua Terkirim</option>
+  </select>
+  <button class="tombol pil" type="submit">Cari</button>
+  <a class="tombol pil" href="{{ request.path }}">Reset</a>
+</form>
+
+<section class="kartu tabel">
+  <div class="gulir">
+    <table class="data">
+      <thead>
+        <tr>
+          <th>Kode</th>
+          <th>Proyek &amp; Lokasi</th>
+          <th>Penanggung Jawab</th>
+          <th>Status</th>
+          <th>Progress Pengiriman</th>
+          <th>Alert</th>
+          <th>Target Terdekat</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for r in rows %}
+        <tr class="{{ 'baris-terlambat' if r.jml_terlambat else ('baris-kurang' if r.jml_kurang else '') }}">
+          <td class="mono">{{ r.kode_proyek }}</td>
+          <td class="sel-nama">
+            <b>{{ r.nama_proyek }}</b>
+            <small>{{ r.alamat_lokasi }}</small>
+          </td>
+          <td class="sel-kirim">
+            <b>{{ r.nama_pic }}</b>
+            <small class="tabular">{{ r.no_hp }}</small>
+          </td>
+          <td><span class="lencana {{ r.status }}">{{ r.status }}</span></td>
+          <td>
+            {% if r.total_item > 0 %}
+              <div class="prog-wrap">
+                <div class="prog-bar">
+                  <div class="prog-isi {{ 'ok' if r.total_sisa == 0 else ('bahaya' if r.jml_terlambat else ('peringatan' if r.jml_kurang else '')) }}" style="width:{{ r.persen }}%"></div>
+                </div>
+                <div class="prog-meta">
+                  <span>{{ r.total_dikirim|ribuan }} / {{ r.total_diminta|ribuan }} unit</span>
+                  <strong>{{ r.persen }}%</strong>
+                </div>
+              </div>
+            {% else %}
+              <span class="redup">Belum ada item</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if r.jml_terlambat %}
+              <span class="lencana terlambat">{{ r.jml_terlambat }} terlambat</span>
+            {% endif %}
+            {% if r.jml_kurang %}
+              <span class="lencana kurang">{{ r.jml_kurang }} kurang</span>
+            {% endif %}
+            {% if not r.jml_terlambat and not r.jml_kurang %}
+              {% if r.total_item > 0 and r.total_sisa == 0 %}
+                <span class="lencana selesai">Lengkap</span>
+              {% elif r.total_item > 0 %}
+                <span class="lencana aman">Aman</span>
+              {% else %}
+                <span class="redup">-</span>
+              {% endif %}
+            {% endif %}
+          </td>
+          <td class="tabular">{{ r.target_terdekat|tgl if r.target_terdekat else (r.target_selesai|tgl if r.target_selesai else '-') }}</td>
+          <td class="aksi">
+            <a class="ikon-aksi" title="Detail proyek &amp; jadwal" href="{{ u('proyek_detail', id_=r.id_proyek) }}"><i class="fa-solid fa-eye"></i></a>
+            {% if boleh_kirim and r.status == 'Aktif' and r.total_sisa > 0 %}
+              <a class="ikon-aksi sorot" title="Catat pengiriman baru" href="{{ u('proyek_kirim', id_=r.id_proyek) }}"><i class="fa-solid fa-truck-ramp-box"></i></a>
+            {% endif %}
+            {% if boleh_kelola %}
+              <a class="ikon-aksi" title="Ubah data proyek" href="{{ url_for('admin.proyek_ubah', id_=r.id_proyek) }}"><i class="fa-solid fa-pen"></i></a>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="kosong">Belum ada data proyek. {% if boleh_kelola %}Klik <strong>Tambah Proyek</strong> untuk mulai mencatat kontrak supplier.{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ k.paging(pg) }}
+</section>
+{% endblock %}

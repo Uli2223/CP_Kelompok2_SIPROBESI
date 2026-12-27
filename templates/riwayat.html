@@ -1,0 +1,58 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Riwayat Mutasi Stok{% endblock %}
+{% block isi %}
+{{ k.judul('Riwayat Mutasi Stok', sub='Catatan setiap barang yang masuk dan keluar sejak sistem ini mulai dipakai.') }}
+<div class="catatan">
+  <i class="fa-solid fa-circle-info"></i>
+  <span>Halaman ini mencatat perubahan stok secara langsung (<b>Stok Awal</b>, <b>Barang Masuk</b> dari supplier, <b>Penjualan Kasir</b>, dan <b>Pengiriman Proyek</b>). Data penjualan lama dari impor Excel disimpan terpisah di menu <b>Rekap Penjualan</b> &amp; <b>Barang Masuk</b> agar hitungan stok tidak dobel.</span>
+</div>
+<div class="grid-stat n4">
+  {{ k.kartu_isi('Total Catatan', ring.total) }}
+  {{ k.kartu_isi('Stok Masuk', ring.masuk, 'hijau') }}
+  {{ k.kartu_isi('Stok Keluar', ring.keluar, 'kuning') }}
+  {{ k.kartu_isi('Perubahan Hari Ini', ring.hari_ini, 'merah') }}
+</div>
+<form class="filter" method="get">
+  <input class="pil lebar" type="search" name="q" value="{{ q }}" placeholder="Cari nama barang, kode, atau nomor catatan">
+  <select class="pil" name="jenis" onchange="this.form.submit()">
+    <option value="">Semua Jenis</option>
+    <option value="masuk" {{ 'selected' if jenis == 'masuk' }}>Masuk (Supplier / Stok Awal)</option>
+    <option value="keluar" {{ 'selected' if jenis == 'keluar' }}>Keluar (Kasir / Proyek)</option>
+  </select>
+  <label class="pil tgl">Dari <input type="date" name="dari" value="{{ dari }}" onchange="this.form.submit()"></label>
+  <label class="pil tgl">Sampai <input type="date" name="sampai" value="{{ sampai }}" onchange="this.form.submit()"></label>
+  <button class="tombol pil" type="submit">Cari</button>
+  <a class="tombol pil" href="{{ request.path }}">Reset</a>
+</form>
+<section class="kartu tabel">
+  <div class="gulir">
+  <table class="data">
+    <thead><tr><th>Waktu</th><th>Kode</th><th>Nama Barang</th><th>Jenis</th><th class="kn">Jumlah</th><th class="kn">Stok Sebelum</th><th class="kn">Stok Sesudah</th><th>Referensi</th><th>Aksi</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.tanggal|waktu }}</td><td class="mono">{{ r.kode_barang }}</td><td>{{ r.nama_barang }}</td>
+        <td>
+          {% if r.jenis_perubahan == 'masuk' %}
+            <span class="lencana aman">Masuk</span>
+          {% elif r.referensi and r.referensi.startswith('SJ-') %}
+            <span class="lencana sebagian">Keluar &middot; Proyek</span>
+          {% else %}
+            <span class="lencana menipis">Keluar &middot; Kasir</span>
+          {% endif %}
+        </td>
+        <td class="kn tebal {{ 'hijau-teks' if r.jenis_perubahan == 'masuk' else 'merah-teks' }}">{{ '+' if r.jenis_perubahan == 'masuk' else '-' }}{{ r.jumlah|ribuan }}</td>
+        <td class="kn">{{ r.stok_sebelum|ribuan }}</td><td class="kn">{{ r.stok_sesudah|ribuan }}</td>
+        <td class="mono">{{ r.referensi or '-' }}</td>
+        <td class="aksi"><a class="ikon-aksi" title="Lihat detail" href="{{ u('riwayat_detail', id_=r.id_riwayat) }}"><i class="fa-solid fa-eye"></i></a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="9" class="kosong">Belum ada riwayat mutasi stok.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ k.paging(pg) }}
+</section>
+{% endblock %}

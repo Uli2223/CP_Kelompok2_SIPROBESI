@@ -1,0 +1,23 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Impor Harga dan Stok Minimum{% endblock %}
+{% block isi %}
+{{ k.judul('Impor Harga', 'Kembali', url_for('admin.barang_daftar')) }}
+{{ k.galat(err) }}
+{% if total_err > err|length %}<p class="info-total">dan {{ total_err - err|length }} kesalahan lainnya. Perbaiki lalu unggah ulang. Tidak ada data yang diubah.</p>{% endif %}
+<section class="kartu form-kartu lebar">
+  <ol class="langkah">
+    <li><strong>Unduh template.</strong> Berisi semua barang beserta kodenya.<br>
+      <a class="tombol pil" href="{{ url_for('admin.barang_template') }}"><i class="fa-solid fa-download"></i> Unduh template Excel</a></li>
+    <li><strong>Isi</strong> kolom Harga Beli, Harga Jual, dan Stok Minimum (boleh sebagian). Sel kosong tidak mengubah data.</li>
+    <li><strong>Unggah</strong> file yang sudah diisi. Jika ada satu saja yang salah, tidak ada data yang diubah dan kesalahannya ditampilkan.</li>
+  </ol>
+  <form method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="medan"><label for="berkas">File Excel (.xlsx)</label>
+      <input class="isian berkas" id="berkas" name="berkas" type="file" accept=".xlsx" required></div>
+    <div class="baris-tombol"><button class="tombol utama" type="submit">Impor</button>
+      <a class="tombol pil" href="{{ url_for('admin.barang_daftar') }}">Batal</a></div>
+  </form>
+</section>
+{% endblock %}

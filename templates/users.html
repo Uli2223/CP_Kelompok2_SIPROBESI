@@ -1,0 +1,23 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Manajemen User{% endblock %}
+{% block isi %}
+{{ k.judul('Manajemen User') }}
+{% macro baris(u) %}
+<form method="post" class="filter">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="id" value="{{ u.id if u else '' }}">
+  <input class="pil" name="nama" placeholder="Nama" value="{{ u.nama if u else '' }}" required maxlength="100">
+  <input class="pil" name="username" placeholder="Username" value="{{ u.username if u else '' }}" required maxlength="50">
+  <select class="pil" name="role">{% for p in peran %}<option {{ 'selected' if (u.role if u else 'kasir') == p }}>{{ p }}</option>{% endfor %}</select>
+  <input class="pil" type="password" name="password" autocomplete="new-password" minlength="8"
+         placeholder="{{ 'Password baru (opsional)' if u else 'Password (min. 8)' }}" {{ '' if u else 'required' }}>
+  <button class="tombol pil">{{ 'Simpan' if u else 'Tambah User' }}</button>
+  {% if u and u.id != session.user_id %}
+  <button class="tombol pil" name="aksi" value="hapus" formnovalidate onclick="return confirm('Hapus user ini?')">Hapus</button>
+  {% endif %}
+</form>
+{% endmacro %}
+<section class="kartu" style="padding:16px"><h3>Tambah user</h3>{{ baris(None) }}</section>
+<section class="kartu" style="padding:16px"><h3>Daftar user</h3>{% for u in rows %}{{ baris(u) }}{% endfor %}</section>
+{% endblock %}

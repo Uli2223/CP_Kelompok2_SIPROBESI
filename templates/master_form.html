@@ -1,0 +1,20 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}{{ 'Ubah' if ubah else 'Tambah' }} {{ c.judul }}{% endblock %}
+{% block isi %}
+{{ k.judul(('Ubah ' if ubah else 'Tambah ') ~ c.judul) }}
+{{ k.galat(err) }}
+<section class="kartu form-kartu kecil">
+  <form method="post" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="medan">
+      <label for="nama">Nama {{ c.tunggal }}</label>
+      <input class="isian" id="nama" name="nama" maxlength="{{ c.maks }}" value="{{ nama }}" required autofocus>
+    </div>
+    <div class="baris-tombol">
+      <button class="tombol utama" type="submit">Simpan</button>
+      <a class="tombol pil" href="{{ url_for('admin.' ~ jenis ~ '_daftar') }}">Batal</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

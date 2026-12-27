@@ -1,0 +1,88 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Catat Barang Masuk{% endblock %}
+{% block isi %}
+{{ k.judul('Catat Barang Masuk') }}
+{{ k.galat(err) }}
+<section class="kartu form-kartu lebar">
+  <form method="post" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="baris-form">
+      <div class="medan">
+        <label for="tanggal">Tanggal Diterima</label>
+        <input class="isian" type="date" id="tanggal" name="tanggal" value="{{ tanggal }}" max="{{ hari_ini }}" required>
+      </div>
+      <div class="medan">
+        <label for="id_supplier">Supplier</label>
+        <select class="isian" id="id_supplier" name="id_supplier" required>
+          <option value="">Pilih supplier</option>
+          {% for sp in supplier %}<option value="{{ sp.id }}" {{ 'selected' if id_supplier|string == sp.id|string }}>{{ sp.nama }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <h3 class="sub-judul">Barang yang Diterima</h3>
+    <div class="gulir">
+    <table class="data tabel-form">
+      <thead><tr><th>Barang</th><th style="width:130px">Jumlah</th><th style="width:170px">Harga Beli (Rp)</th><th class="kn" style="width:150px">Subtotal</th><th style="width:44px"></th></tr></thead>
+      <tbody id="baris">
+      {% for r in baris %}
+        <tr>
+          <td><input class="isian" name="barang" list="daftarBarang" value="{{ r.barang }}" placeholder="Ketik kode atau nama barang" required></td>
+          <td><input class="isian jml" name="jumlah" type="number" min="1" step="1" value="{{ r.jumlah }}" required></td>
+          <td><input class="isian hrg" name="harga" type="number" min="1" step="any" value="{{ r.harga }}" required></td>
+          <td class="kn sub">Rp0</td>
+          <td><button type="button" class="ikon-aksi bahaya hapus-baris" title="Hapus baris"><i class="fa-solid fa-xmark"></i></button></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <div class="baris-tombol atas">
+      <button type="button" id="tambahBaris" class="tombol pil"><i class="fa-solid fa-plus"></i> Tambah Barang</button>
+      <p class="total">Total Biaya: <strong id="total">Rp0</strong></p>
+    </div>
+    <div class="baris-tombol">
+      <button class="tombol utama" type="submit">Simpan</button>
+      <a class="tombol pil" href="{{ url_for('admin.masuk_daftar') }}">Batal</a>
+    </div>
+  </form>
+</section>
+
+<datalist id="daftarBarang">
+  {% for b in barang %}<option value="{{ b.kode_barang }} | {{ b.nama_barang }}">{{ b.nama_satuan }}</option>{% endfor %}
+</datalist>
+<template id="tplBaris">
+  <tr>
+    <td><input class="isian" name="barang" list="daftarBarang" placeholder="Ketik kode atau nama barang" required></td>
+    <td><input class="isian jml" name="jumlah" type="number" min="1" step="1" required></td>
+    <td><input class="isian hrg" name="harga" type="number" min="1" step="any" required></td>
+    <td class="kn sub">Rp0</td>
+    <td><button type="button" class="ikon-aksi bahaya hapus-baris" title="Hapus baris"><i class="fa-solid fa-xmark"></i></button></td>
+  </tr>
+</template>
+{% endblock %}
+{% block skrip %}
+<script>
+(function () {
+  var tb = document.getElementById('baris'), tpl = document.getElementById('tplBaris'), total = document.getElementById('total');
+  function rp(n) { return 'Rp' + Math.round(n).toLocaleString('id-ID'); }
+  function hitung() {
+    var t = 0;
+    tb.querySelectorAll('tr').forEach(function (tr) {
+      var j = parseFloat(tr.querySelector('.jml').value) || 0, h = parseFloat(tr.querySelector('.hrg').value) || 0;
+      tr.querySelector('.sub').textContent = rp(j * h); t += j * h;
+    });
+    total.textContent = rp(t);
+  }
+  function tambah() { tb.appendChild(tpl.content.cloneNode(true)); hitung(); }
+  document.getElementById('tambahBaris').addEventListener('click', tambah);
+  tb.addEventListener('input', hitung);
+  tb.addEventListener('click', function (e) {
+    var b = e.target.closest('.hapus-baris');
+    if (b && tb.querySelectorAll('tr').length > 1) { b.closest('tr').remove(); hitung(); }
+  });
+  if (!tb.querySelector('tr')) tambah(); else hitung();
+})();
+</script>
+{% endblock %}
