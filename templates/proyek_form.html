@@ -1,0 +1,55 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}{{ 'Ubah' if mode == 'ubah' else 'Tambah' }} Proyek{% endblock %}
+{% block isi %}
+{{ k.judul(('Ubah' if mode == 'ubah' else 'Tambah') ~ ' Data Proyek', 'Kembali', url_for('admin.proyek_detail', id_=p.id_proyek) if mode == 'ubah' else url_for('admin.proyek_daftar')) }}
+{{ k.galat(err) }}
+
+<section class="kartu form-kartu">
+  <form method="post" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="baris-form">
+      <div class="medan penuh">
+        <label for="nama_proyek">Nama Proyek / Kontrak</label>
+        <input class="isian" id="nama_proyek" name="nama_proyek" maxlength="150" value="{{ d.nama_proyek }}" required autofocus placeholder="contoh: Pembangunan Ruko Godean Kav. A">
+      </div>
+      <div class="medan">
+        <label for="nama_pic">Penanggung Jawab / Kontraktor</label>
+        <input class="isian" id="nama_pic" name="nama_pic" maxlength="100" value="{{ d.nama_pic }}" required placeholder="contoh: Pak Hendra">
+      </div>
+      <div class="medan">
+        <label for="no_hp">No. HP / WhatsApp</label>
+        <input class="isian" id="no_hp" name="no_hp" maxlength="25" value="{{ d.no_hp }}" required placeholder="contoh: 081234567890">
+      </div>
+      <div class="medan penuh">
+        <label for="alamat_lokasi">Alamat Lokasi Proyek</label>
+        <input class="isian" id="alamat_lokasi" name="alamat_lokasi" maxlength="255" value="{{ d.alamat_lokasi }}" required placeholder="contoh: Jl. Godean KM 7, Sidoarum, Sleman">
+      </div>
+      <div class="medan">
+        <label for="tanggal_mulai">Tanggal Mulai</label>
+        <input class="isian" type="date" id="tanggal_mulai" name="tanggal_mulai" value="{{ d.tanggal_mulai }}" required>
+      </div>
+      <div class="medan">
+        <label for="target_selesai">Target Selesai <small>(opsional)</small></label>
+        <input class="isian" type="date" id="target_selesai" name="target_selesai" value="{{ d.target_selesai }}">
+      </div>
+      <div class="medan">
+        <label for="status">Status Proyek</label>
+        <select class="isian" id="status" name="status">
+          {% for st in status_opsi %}
+            <option value="{{ st }}" {{ 'selected' if d.status == st }}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="medan penuh">
+        <label for="catatan">Catatan <small>(opsional)</small></label>
+        <textarea class="isian" id="catatan" name="catatan" placeholder="Catatan kesepakatan, jadwal bongkar, akses truk, atau termin pembayaran">{{ d.catatan }}</textarea>
+      </div>
+    </div>
+    <div class="baris-tombol">
+      <button class="tombol utama" type="submit">Simpan Proyek</button>
+      <a class="tombol" href="{{ url_for('admin.proyek_detail', id_=p.id_proyek) if mode == 'ubah' else url_for('admin.proyek_daftar') }}">Batal</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

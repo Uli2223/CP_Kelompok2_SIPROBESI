@@ -1,0 +1,54 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Stok Barang{% endblock %}
+{% block isi %}
+{% set boleh = session.role == 'admin' %}
+{{ k.judul('Stok Barang', 'Catat Barang Masuk' if boleh else None, url_for('admin.masuk_tambah')) }}
+<div class="grid-stat n4">
+  {{ k.kartu_isi('Total Barang', stok.total) }}
+  {{ k.kartu_isi('Stok Aman', stok.aman, 'hijau') }}
+  {{ k.kartu_isi('Stok Menipis', stok.menipis, 'kuning') }}
+  {{ k.kartu_isi('Di Bawah Minimum', stok.krisis, 'merah') }}
+</div>
+<form class="filter" method="get">
+  <input class="pil lebar" type="search" name="q" value="{{ q }}" placeholder="Cari Barang">
+  <select class="pil" name="kategori" onchange="this.form.submit()">
+    <option value="">Kategori</option>
+    {% for c in kategori %}<option value="{{ c.id }}" {{ 'selected' if kat|string == c.id|string }}>{{ c.nama }}</option>{% endfor %}
+  </select>
+  <select class="pil" name="status" onchange="this.form.submit()">
+    <option value="">Status</option>
+    <option value="aman" {{ 'selected' if status == 'aman' }}>Aman</option>
+    <option value="menipis" {{ 'selected' if status == 'menipis' }}>Menipis</option>
+    <option value="krisis" {{ 'selected' if status == 'krisis' }}>Di Bawah Minimum</option>
+  </select>
+  <select class="pil" name="urut" onchange="this.form.submit()">
+    <option value="kode" {{ 'selected' if urut == 'kode' }}>Urutkan: Kode</option>
+    <option value="nama" {{ 'selected' if urut == 'nama' }}>Urutkan: Nama</option>
+    <option value="stok_asc" {{ 'selected' if urut == 'stok_asc' }}>Stok paling sedikit</option>
+    <option value="stok_desc" {{ 'selected' if urut == 'stok_desc' }}>Stok paling banyak</option>
+  </select>
+  <button class="tombol pil" type="submit">Cari</button>
+  <a class="tombol pil" href="{{ request.path }}">Reset</a>
+</form>
+<section class="kartu tabel">
+  <div class="gulir">
+  <table class="data">
+    <thead><tr><th>Kode</th><th>Nama Barang</th><th>Kategori</th><th class="kn">Stok</th><th class="kn">Minimum</th><th>Status</th><th>Riwayat</th></tr></thead>
+    <tbody>
+    {% for b in rows %}
+      <tr>
+        <td class="mono">{{ b.kode_barang }}</td><td>{{ b.nama_barang }}</td><td>{{ b.nama_kategori }}</td>
+        <td class="kn tebal">{{ b.stok|ribuan }} {{ b.nama_satuan }}</td><td class="kn">{{ b.stok_minimum|ribuan }}</td>
+        <td>{{ k.lencana(b.status) }}</td>
+        <td class="aksi"><a class="ikon-aksi" title="Kartu stok" href="{{ u('kartu_stok', barang=b.kode_barang) }}"><i class="fa-solid fa-clipboard-list"></i></a> <a class="ikon-aksi" title="Lihat riwayat mutasi" href="{{ u('riwayat', q=b.kode_barang) }}"><i class="fa-solid fa-clock-rotate-left"></i></a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="kosong">Data barang tidak ditemukan.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ k.paging(pg) }}
+</section>
+{% endblock %}

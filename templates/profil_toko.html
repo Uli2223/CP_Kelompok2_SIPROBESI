@@ -1,0 +1,46 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Profil Toko{% endblock %}
+{% block isi %}
+{{ k.judul('Profil Toko') }}
+{{ k.galat(err) }}
+<section class="kartu form-kartu">
+  <p class="info-total" style="text-align:left;margin:0 0 14px">Data ini dipakai sebagai <b>kop struk belanja</b> (nama, alamat, nomor telepon) dan catatan di bagian bawah struk.</p>
+  <form method="post" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="baris-form">
+      <div class="medan">
+        <label for="nama_toko">Nama Toko</label>
+        <input class="isian" id="nama_toko" name="nama_toko" maxlength="100" value="{{ d.nama_toko or '' }}" required autofocus>
+      </div>
+      <div class="medan">
+        <label for="no_telepon">No. Telepon <small>(boleh dikosongkan)</small></label>
+        <input class="isian" id="no_telepon" name="no_telepon" maxlength="20" value="{{ d.no_telepon or '' }}" placeholder="contoh: 081234567890">
+      </div>
+      <div class="medan penuh">
+        <label for="alamat">Alamat</label>
+        <input class="isian" id="alamat" name="alamat" maxlength="255" value="{{ d.alamat or '' }}" placeholder="contoh: Jl. Godean KM 5, Sleman">
+      </div>
+      <div class="medan penuh">
+        <label for="catatan_kaki">Catatan di Bawah Struk</label>
+        <input class="isian" id="catatan_kaki" name="catatan_kaki" maxlength="150" value="{{ d.catatan_kaki or '' }}" placeholder="contoh: Terima kasih atas kunjungan Anda">
+      </div>
+    </div>
+    <div class="baris-tombol">
+      <button class="tombol utama" type="submit">Simpan</button>
+    </div>
+  </form>
+</section>
+
+<section class="kartu form-kartu">
+  <h3 class="sub-judul" style="margin-top:0">Pratinjau Kop Struk</h3>
+  <div class="pratinjau-struk">
+    <div class="kop-nama">{{ d.nama_toko or '-' }}</div>
+    {% if d.alamat %}<div>{{ d.alamat }}</div>{% endif %}
+    {% if d.no_telepon %}<div>Telp. {{ d.no_telepon }}</div>{% endif %}
+    <hr>
+    <div>{{ d.catatan_kaki or '' }}</div>
+  </div>
+  <p class="info-total" style="margin-top:10px">Pratinjau diperbarui setelah disimpan.</p>
+</section>
+{% endblock %}

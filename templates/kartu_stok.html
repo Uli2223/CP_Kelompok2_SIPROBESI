@@ -1,0 +1,60 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Kartu Stok{% endblock %}
+{% block isi %}
+{{ k.judul('Kartu Stok') }}
+<form class="filter" method="get">
+  <input class="pil lebar" type="search" name="barang" value="{{ teks }}" list="daftarBarang" placeholder="Ketik kode atau nama barang, lalu pilih dari daftar" autocomplete="off" required>
+  <label class="pil tgl">Dari <input type="date" name="dari" value="{{ dari }}"></label>
+  <label class="pil tgl">Sampai <input type="date" name="sampai" value="{{ sampai }}"></label>
+  <button class="tombol pil" type="submit">Tampilkan</button>
+  <a class="tombol pil" href="{{ request.path }}">Reset</a>
+</form>
+<datalist id="daftarBarang">
+  {% for o in barang_opsi %}<option value="{{ o.kode_barang }} | {{ o.nama_barang }}">{{ o.nama_satuan }}</option>{% endfor %}
+</datalist>
+
+{% if galat %}<div class="pesan danger">{{ galat }}</div>{% endif %}
+
+{% if b %}
+<div class="grid-stat n4">
+  {{ k.kartu_isi('Barang', 0, 'nama', b.nama_barang) }}
+  {{ k.kartu_isi('Stok Saat Ini (' ~ b.nama_satuan ~ ')', b.stok, 'hijau') }}
+  {{ k.kartu_isi('Total Masuk', ring.masuk, 'kuning') }}
+  {{ k.kartu_isi('Total Keluar', ring.keluar, 'merah') }}
+</div>
+<section class="kartu tabel">
+  <div class="tabel-kepala">
+    <span>Mutasi: <span class="mono">{{ b.kode_barang }}</span> &middot; {{ b.nama_kategori }} ({{ b.nama_satuan }})</span>
+    {% if ring.awal is not none %}<span class="redup tabular" style="font-size:12px;font-weight:400">Saldo awal periode: <strong>{{ ring.awal|ribuan }}</strong></span>{% endif %}
+  </div>
+  <div class="gulir">
+  <table class="data">
+    <thead><tr><th>Tanggal</th><th>Keterangan</th><th>Referensi</th><th class="kn">Masuk</th><th class="kn">Keluar</th><th class="kn">Saldo</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.tanggal|waktu }}</td>
+        <td>
+          {% if r.referensi and r.referensi.startswith('SJ-') %}Pengiriman proyek
+          {% elif r.referensi == 'STOK-AWAL' %}Stok awal
+          {% elif r.jenis_perubahan == 'masuk' %}Barang masuk
+          {% else %}Penjualan{% endif %}
+        </td>
+        <td class="mono">{{ r.referensi or '-' }}</td>
+        <td class="kn tebal hijau-teks">{% if r.jenis_perubahan == 'masuk' %}+{{ r.jumlah|ribuan }}{% else %}-{% endif %}</td>
+        <td class="kn tebal merah-teks">{% if r.jenis_perubahan == 'keluar' %}-{{ r.jumlah|ribuan }}{% else %}-{% endif %}</td>
+        <td class="kn tebal">{{ r.stok_sesudah|ribuan }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="kosong">Belum ada mutasi stok untuk barang ini{% if dari or sampai %} pada periode tersebut{% endif %}.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ k.paging(pg) }}
+</section>
+{% elif not galat %}
+<section class="kartu kosong-besar"><p>Pilih barang di atas untuk melihat kartu stok: riwayat barang masuk, keluar (penjualan &amp; pengiriman proyek), serta saldo akhir.</p></section>
+{% endif %}
+{% endblock %}

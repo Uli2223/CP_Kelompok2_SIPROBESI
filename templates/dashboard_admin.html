@@ -1,0 +1,80 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Dashboard Admin{% endblock %}
+{% block isi %}
+{{ k.judul('Dashboard Admin', 'Tambah Proyek Baru', url_for('admin.proyek_tambah'), 'Ringkasan stok gudang, barang masuk, dan prioritas pengiriman proyek.') }}
+<div class="grid">
+  {{ k.stat('Total Barang', stok.total|ribuan, baru_bulan_ini|ribuan ~ ' jenis masuk bulan ini', 'fa-arrow-up', 'hijau-ikon') }}
+  {{ k.stat('Perlu Diperiksa', (stok.menipis + stok.krisis)|ribuan, stok.krisis|ribuan ~ ' di bawah min. · ' ~ stok.menipis|ribuan ~ ' menipis', 'fa-triangle-exclamation', 'kuning-ikon') }}
+  {{ k.stat('Total Supplier', supplier|ribuan, 'Pemasok terdaftar') }}
+  {{ k.stat('Barang Masuk', masuk.total|ribuan, masuk.hari_ini|ribuan ~ ' transaksi hari ini') }}
+
+  {{ k.ringkasan_proyek_dashboard(proyek_ring, proyek_prioritas, proyek_shortfall) }}
+
+  {{ k.grafik('grafikTren', 'Pembelian 30 hari: ' ~ (t.total_biaya|rupiah), 'Barang masuk: ' ~ (t.total_masuk|ribuan) ~ ' transaksi') }}
+  {{ k.status_persediaan(stok) }}
+
+  {{ k.stok_minimum(minimum) }}
+  {{ k.tabel_putih('Barang Masuk Terbaru', ['Supplier', 'Tanggal', 'Total'], terakhir, 'Belum ada barang masuk.', url_for('admin.masuk_daftar')) }}
+
+  <section class="kartu span4">
+    <div class="kartu-kepala">
+      <h3><i class="fa-solid fa-book redup"></i> Rekap Buku Penjualan Asli (TB Fajar Baru)</h3>
+      <a href="{{ url_for('admin.buku_penjualan_daftar') }}">Kelola &amp; Impor Excel</a>
+    </div>
+    <div class="daftar-ringkas" style="margin-bottom:14px">
+      <a class="mini-kpi ok" href="{{ url_for('admin.buku_penjualan_daftar') }}">
+        <span>Omzet Tercatat</span><strong>{{ buku_ring.total_omzet|rupiah }}</strong>
+      </a>
+      <a class="mini-kpi" href="{{ url_for('admin.buku_penjualan_daftar') }}">
+        <span>Baris / Nota Harian</span><strong>{{ buku_ring.total_baris|ribuan }} / {{ buku_ring.total_nota|ribuan }}</strong>
+      </a>
+      <a class="mini-kpi {{ 'peringatan' if buku_ring.perlu_cek else '' }}" href="{{ url_for('admin.buku_penjualan_daftar', keterbacaan='Perlu cek') }}">
+        <span>Perlu Verifikasi</span><strong>{{ buku_ring.perlu_cek|ribuan }}</strong>
+      </a>
+    </div>
+    {% if buku_grafik.labels %}
+      <div class="kanvas" style="height:175px"><canvas id="grafikBukuAdmin"></canvas></div>
+    {% else %}
+      <p class="redup" style="margin:0;font-size:12.5px">Belum ada data buku penjualan. Impor file <code>DATA_PENJUALAN_TB_FAJAR_BARU.xlsx</code> dari menu Buku Penjualan Asli.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block skrip %}
+{{ k.skrip_grafik('grafikTren', grafik) }}
+<script>
+  (function () {
+    var el = document.getElementById('grafikBukuAdmin');
+    var data = {{ buku_grafik|tojson }};
+    if (!el || !window.Chart || !data.labels.length) return;
+    var w = window.warnaTema ? window.warnaTema() : { sub: '#64748b', garis: 'rgba(15,23,42,.08)' };
+    new Chart(el, {
+      type: 'bar',
+      data: {
+        labels: data.labels,
+        datasets: [{
+          label: 'Omzet Buku Asli (Rp)',
+          data: data.omzet,
+          backgroundColor: 'rgba(15, 39, 68, 0.80)',
+          hoverBackgroundColor: '#d97706',
+          borderRadius: 3,
+          maxBarThickness: 18
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: function (c) { return 'Rp ' + Number(c.parsed.y || 0).toLocaleString('id-ID'); } } }
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: w.sub, maxTicksLimit: 10, font: { size: 11 } }, border: { color: w.garis } },
+          y: { grid: { color: w.garis }, border: { display: false }, ticks: { color: w.sub, font: { size: 11 }, callback: function (v) { return v >= 1000000 ? (v / 1000000).toFixed(1) + ' jt' : (v / 1000).toFixed(0) + ' rb'; } } }
+        }
+      }
+    });
+  })();
+</script>
+{% endblock %}

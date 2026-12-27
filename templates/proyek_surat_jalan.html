@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Surat Jalan {{ h.no_surat_jalan }}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon.png') }}">
+  <style>
+    @page { size: A4 portrait; margin: 14mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f2f4f7; color: #0f172a; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 13px; line-height: 1.5; }
+    .aksi { max-width: 780px; margin: 20px auto 12px; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .aksi a, .aksi button { height: 34px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 6px; border: 1px solid #0f2744; background: #0f2744; color: #fff; font: 600 12.5px system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+    .aksi a.sekunder { background: #fff; color: #0f172a; border-color: #c6cdd8; }
+    .lembar { max-width: 780px; margin: 0 auto 36px; background: #fff; border: 1px solid #dfe3ea; border-radius: 8px; padding: 32px 36px; }
+    .kop { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; padding-bottom: 16px; border-bottom: 2px solid #0f2744; }
+    .kop h1 { margin: 0; font-size: 19px; letter-spacing: .02em; color: #0f2744; }
+    .kop p { margin: 2px 0; font-size: 12px; color: #475569; }
+    .kop-kanan { text-align: right; }
+    .kop-kanan .judul-sj { font-size: 16px; font-weight: 700; letter-spacing: .06em; color: #0f2744; }
+    .kop-kanan .no-sj { font-family: ui-monospace, Menlo, monospace; font-size: 13px; font-weight: 700; margin-top: 2px; }
+    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 28px; margin: 18px 0 22px; font-size: 12.5px; }
+    .meta dt { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #64748b; }
+    .meta dd { margin: 2px 0 0; font-weight: 600; color: #0f172a; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 18px; }
+    th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #475569; background: #f8f9fb; padding: 9px 10px; border-top: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; }
+    td { padding: 9px 10px; border-bottom: 1px solid #e2e8f0; font-variant-numeric: tabular-nums; }
+    .kn { text-align: right; }
+    .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+    .ringkas { display: flex; justify-content: space-between; font-size: 12.5px; color: #334155; padding: 8px 0 20px; }
+    .ttd { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 32px; text-align: center; font-size: 12px; }
+    .ttd .garis { margin-top: 54px; border-top: 1px solid #334155; padding-top: 5px; font-weight: 600; }
+    @media print {
+      body { background: #fff; }
+      .aksi { display: none; }
+      .lembar { border: 0; border-radius: 0; padding: 0; margin: 0; max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="aksi">
+    <a class="sekunder" href="{{ u('proyek_detail', id_=h.id_proyek) }}">&larr; Kembali ke Proyek</a>
+    <a class="sekunder" href="{{ u('proyek_jadwal') }}">Jadwal Proyek</a>
+    <button type="button" onclick="window.print()">Cetak Surat Jalan</button>
+  </div>
+
+  <article class="lembar">
+    <header class="kop">
+      <div style="display:flex;align-items:center;gap:14px">
+        <img src="{{ url_for('static', filename='images/logo-sipro-besi-trimmed.png') }}" alt="SIPRO-BESI" style="height:54px;width:auto;max-width:140px;object-fit:contain">
+        <div>
+          <h1>{{ profil.nama_toko }}</h1>
+          {% if profil.alamat %}<p>{{ profil.alamat }}</p>{% endif %}
+          {% if profil.no_telepon %}<p>Telp. {{ profil.no_telepon }}</p>{% endif %}
+        </div>
+      </div>
+      <div class="kop-kanan">
+        <div class="judul-sj">SURAT JALAN</div>
+        <div class="no-sj">{{ h.no_surat_jalan }}</div>
+        <p>Tanggal: {{ h.tanggal_kirim|tgl }}</p>
+      </div>
+    </header>
+
+    <dl class="meta">
+      <div><dt>Proyek</dt><dd>{{ h.nama_proyek }} ({{ h.kode_proyek }})</dd></div>
+      <div><dt>Penerima</dt><dd>{{ h.penerima or h.nama_pic }} &middot; {{ h.no_hp }}</dd></div>
+      <div><dt>Alamat Pengiriman</dt><dd>{{ h.alamat_lokasi }}</dd></div>
+      <div><dt>Petugas Toko</dt><dd>{{ h.pencatat or '-' }}</dd></div>
+    </dl>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width:40px">No</th>
+          <th>Kode</th>
+          <th>Nama Barang</th>
+          <th class="kn">Dikirim</th>
+          <th class="kn">Akumulasi / Target</th>
+          <th class="kn">Sisa</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for i in items %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td class="mono">{{ i.kode_barang }}</td>
+          <td><strong>{{ i.nama_barang }}</strong></td>
+          <td class="kn"><strong>{{ i.qty_kirim|ribuan }} {{ i.nama_satuan }}</strong></td>
+          <td class="kn">{{ i.qty_dikirim|ribuan }} / {{ i.qty_diminta|ribuan }}</td>
+          <td class="kn">{{ (i.qty_diminta - i.qty_dikirim)|ribuan }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="ringkas">
+      <span>Catatan: <strong>{{ h.catatan or '-' }}</strong></span>
+      <span>Total dikirim: <strong>{{ items|length }} jenis, {{ total_unit|ribuan }} unit</strong></span>
+    </div>
+
+    <div class="ttd">
+      <div>Disiapkan Oleh<div class="garis">{{ h.pencatat or 'Petugas Gudang' }}</div></div>
+      <div>Pengirim / Sopir<div class="garis">( ......................... )</div></div>
+      <div>Diterima Oleh<div class="garis">{{ h.penerima or h.nama_pic }}</div></div>
+    </div>
+  </article>
+</body>
+</html>

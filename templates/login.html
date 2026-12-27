@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="id" data-tema="terang">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Masuk · SIPRO-BESI Fajar Baru</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fa/css/all.min.css') }}">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/motion.css') }}">
+  <script>
+    (function () {
+      try {
+        var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!reduced && !sessionStorage.getItem('sipro_splash_seen')) {
+          document.documentElement.classList.add('sb-splash-active');
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="halaman-login">
+  <div class="sb-splash sb-grid-bg" id="sbSplash" aria-hidden="true">
+    <div class="sb-splash-frame">
+      <img src="{{ url_for('static', filename='images/logo-sipro-besi-trimmed.png') }}" alt="Logo SIPRO-BESI TB. Fajar Baru Godean">
+    </div>
+    <div class="sb-splash-rule"></div>
+    <p class="sb-splash-caption">Sistem Informasi Persediaan &amp; Penjualan</p>
+  </div>
+
+  <section class="login-kiri" aria-label="Informasi sistem">
+    <div class="login-brand" style="flex-direction:column;align-items:flex-start;gap:14px">
+      <div class="login-logo-plate">
+        <img src="{{ url_for('static', filename='images/logo-sipro-besi-trimmed.png') }}" alt="SIPRO-BESI TB. Fajar Baru Godean">
+      </div>
+      <div>
+        <small style="color:#b6c6d9;font-size:12px;letter-spacing:.03em">Sistem Catatan Stok, Kasir &amp; Pengiriman Proyek</small>
+      </div>
+    </div>
+
+    <div class="login-salam">
+      <h2>Kontrol stok eceran dan pengiriman proyek dalam satu sistem.</h2>
+      <p>Pantau transaksi kasir, stok minimum, jadwal pengiriman bertahap, serta peringatan kekurangan barang sebelum menghambat pekerjaan di lokasi proyek.</p>
+    </div>
+
+    <div class="login-poin">
+      <div><strong>Stok Otomatis</strong><span>Langsung berubah saat kasir &amp; barang masuk dicatat</span></div>
+      <div><strong>Jadwal Proyek</strong><span>Kirim bertahap &amp; cetak surat jalan</span></div>
+      <div><strong>Pengingat Stok Kurang</strong><span>Tahu lebih awal jika pengiriman telat atau stok kurang</span></div>
+    </div>
+  </section>
+
+  <main class="login-kanan">
+    <div class="login-kartu">
+      <div class="login-logo-mobile">
+        <img src="{{ url_for('static', filename='images/logo-sipro-besi-trimmed.png') }}" alt="SIPRO-BESI TB. Fajar Baru Godean">
+      </div>
+      <h1>Masuk Akun</h1>
+      <p class="login-sub">Gunakan akun Admin, Kasir, atau Pemilik toko.</p>
+      <form method="post" autocomplete="off">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="medan">
+          <label class="form-label" for="username">Username</label>
+          <input type="text" class="form-control" id="username" name="username" placeholder="Masukkan username" required autofocus>
+        </div>
+        <div class="medan">
+          <label class="form-label" for="password">Password</label>
+          <input type="password" class="form-control" id="password" name="password" placeholder="Masukkan password" required>
+        </div>
+        {% with pesan = get_flashed_messages() %}
+          {% for isi in pesan %}<p class="login-galat alert alert-danger" role="alert">{{ isi }}</p>{% endfor %}
+        {% endwith %}
+        <button type="submit" class="btn btn-primary w-100">Masuk</button>
+      </form>
+      <p class="login-catatan">Sistem Stok, Kasir &amp; Pengiriman Proyek &middot; Toko Besi Fajar Baru</p>
+    </div>
+  </main>
+  <script src="{{ url_for('static', filename='js/motion.js') }}"></script>
+</body>
+</html>

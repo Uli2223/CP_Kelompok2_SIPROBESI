@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Struk {{ h.no_transaksi }}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon.png') }}">
+  <style>
+    @page { size: 80mm auto; margin: 4mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f2f4f7; font-family: ui-monospace, 'Courier New', monospace; color: #0f172a; }
+    .kertas { width: 302px; margin: 28px auto 18px; background: #fff; padding: 18px 16px; border: 1px solid #dfe3ea; border-radius: 6px; font-size: 12px; line-height: 1.45; }
+    h1 { margin: 0 0 2px; font-size: 15px; text-align: center; letter-spacing: .04em; }
+    .tengah { text-align: center; margin: 1px 0; color: #334155; }
+    hr { border: 0; border-top: 1px dashed #94a3b8; margin: 10px 0; }
+    .baris { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
+    .item { margin: 6px 0; }
+    .item .nama { font-weight: 700; }
+    .total { font-size: 13.5px; font-weight: 700; }
+    .aksi { width: 302px; margin: 0 auto 30px; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; font-family: system-ui, sans-serif; }
+    .aksi a, .aksi button { height: 34px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 6px; border: 1px solid #0f2744; background: #0f2744; color: #fff; font: 600 12.5px system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+    .aksi a.sekunder { background: #fff; color: #0f172a; border-color: #c6cdd8; }
+    @media print { body { background: #fff; } .kertas { border: 0; margin: 0; width: auto; padding: 0; } .aksi { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="kertas">
+    <div style="text-align:center;margin-bottom:6px">
+      <img src="{{ url_for('static', filename='images/logo-sipro-besi-trimmed.png') }}" alt="SIPRO-BESI" style="height:42px;width:auto;max-width:100%;object-fit:contain">
+    </div>
+    <h1>{{ profil.nama_toko }}</h1>
+    {% if profil.alamat %}<p class="tengah">{{ profil.alamat }}</p>{% endif %}
+    {% if profil.no_telepon %}<p class="tengah">Telp. {{ profil.no_telepon }}</p>{% endif %}
+    <hr>
+    <div class="baris"><span>No</span><span>{{ h.no_transaksi }}</span></div>
+    <div class="baris"><span>Tanggal</span><span>{{ h.waktu|waktu if h.waktu else (h.tanggal_transaksi|tgl) }}</span></div>
+    <div class="baris"><span>Kasir</span><span>{{ h.kasir or '-' }}</span></div>
+    <hr>
+    {% for i in items %}
+    <div class="item">
+      <div class="nama">{{ i.nama_barang }}</div>
+      <div class="baris"><span>{{ i.jumlah|ribuan }} {{ i.nama_satuan }} x {{ i.harga_jual|rupiah }}</span><span>{{ i.subtotal|rupiah }}</span></div>
+    </div>
+    {% endfor %}
+    <hr>
+    <div class="baris total"><span>TOTAL</span><span>{{ h.total_harga|rupiah }}</span></div>
+    {% if h.uang_bayar is not none %}
+    <div class="baris"><span>Bayar</span><span>{{ h.uang_bayar|rupiah }}</span></div>
+    <div class="baris"><span>Kembali</span><span>{{ h.kembalian|rupiah }}</span></div>
+    {% endif %}
+    <hr>
+    {% if profil.catatan_kaki %}<p class="tengah">{{ profil.catatan_kaki }}</p>{% endif %}
+  </div>
+  <div class="aksi">
+    <button type="button" onclick="window.print()">Cetak Struk</button>
+    {% if session.role == 'kasir' %}<a href="{{ u('penjualan_baru') }}">Transaksi Baru</a>{% endif %}
+    <a class="sekunder" href="{{ u('penjualan_detail', no=h.no_transaksi) }}">Detail</a>
+    <a class="sekunder" href="{{ u('penjualan_daftar') }}">Daftar</a>
+  </div>
+</body>
+</html>

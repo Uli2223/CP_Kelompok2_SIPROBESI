@@ -1,0 +1,117 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Keranjang Belanja{% endblock %}
+{% block isi %}
+{{ k.judul('Keranjang Belanja', 'Daftar Transaksi', url_for('kasir.penjualan_daftar')) }}
+{{ k.galat(err) }}
+<section class="kartu form-kartu lebar">
+  <form method="post" id="formJual" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="gulir">
+    <table class="data tabel-form">
+      <thead><tr><th>Barang (ketik kode atau nama)</th><th style="width:110px">Jumlah</th><th class="kn" style="width:140px">Harga</th><th class="kn" style="width:160px">Subtotal</th><th style="width:44px"></th></tr></thead>
+      <tbody id="baris">
+      {% for r in baris %}
+        <tr>
+          <td><input class="isian brg" name="barang" list="daftarBarang" value="{{ r.barang }}" placeholder="Ketik kode atau nama barang" required><small class="peringatan"></small></td>
+          <td><input class="isian jml" name="jumlah" type="number" min="1" step="1" value="{{ r.jumlah }}" required></td>
+          <td class="kn hrg">-</td>
+          <td class="kn sub">Rp0</td>
+          <td><button type="button" class="ikon-aksi bahaya hapus-baris" title="Hapus baris"><i class="fa-solid fa-xmark"></i></button></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <div class="baris-tombol atas">
+      <button type="button" id="tambahBaris" class="tombol pil"><i class="fa-solid fa-plus"></i> Tambah Barang</button>
+    </div>
+
+    <div class="ringkas-bayar">
+      <div class="total-besar"><span>Total Belanja</span><strong id="total">Rp0</strong></div>
+      <div class="medan">
+        <label for="terima">Uang diterima / bayar (Rp)</label>
+        <input class="isian" id="terima" name="uang_bayar" type="number" min="0" step="any" placeholder="0" value="{{ bayar }}" required>
+      </div>
+      <div class="total-besar kecil"><span>Kembalian</span><strong id="kembali">Rp0</strong></div>
+    </div>
+
+    <div class="baris-tombol">
+      <button class="tombol utama" type="submit">Konfirmasi Pembayaran &amp; Simpan</button>
+      <a class="tombol pil" href="{{ url_for('kasir.penjualan_daftar') }}">Batalkan</a>
+    </div>
+  </form>
+</section>
+
+<datalist id="daftarBarang">
+  {% for b in barang %}<option value="{{ b.kode_barang }} | {{ b.nama_barang }}">stok {{ b.stok }} {{ b.nama_satuan }}{% if b.harga_jual > 0 %} - {{ b.harga_jual|rupiah }}{% else %} - harga belum diisi{% endif %}</option>{% endfor %}
+</datalist>
+<template id="tplBaris">
+  <tr>
+    <td><input class="isian brg" name="barang" list="daftarBarang" placeholder="Ketik kode atau nama barang" required><small class="peringatan"></small></td>
+    <td><input class="isian jml" name="jumlah" type="number" min="1" step="1" value="1" required></td>
+    <td class="kn hrg">-</td>
+    <td class="kn sub">Rp0</td>
+    <td><button type="button" class="ikon-aksi bahaya hapus-baris" title="Hapus baris"><i class="fa-solid fa-xmark"></i></button></td>
+  </tr>
+</template>
+{% endblock %}
+{% block skrip %}
+<script>
+(function () {
+  var DATA = {{ peta|tojson }};
+  var NAMA = {};
+  Object.keys(DATA).forEach(function (k) { NAMA[DATA[k].nama] = k; });
+  var tb = document.getElementById('baris'), tpl = document.getElementById('tplBaris');
+  var total = document.getElementById('total'), terima = document.getElementById('terima'), kembali = document.getElementById('kembali');
+  function rp(n) { return 'Rp' + Math.round(n).toLocaleString('id-ID'); }
+  function cari(teks) {
+    teks = (teks || '').trim(); if (!teks) return null;
+    var kode = teks.split('|')[0].trim();
+    if (DATA[kode]) return {kode: kode, d: DATA[kode]};
+    if (NAMA[teks]) return {kode: NAMA[teks], d: DATA[NAMA[teks]]};
+    return null;
+  }
+  function hitung() {
+    var t = 0, dipakai = {};
+    tb.querySelectorAll('tr').forEach(function (tr) {
+      var b = cari(tr.querySelector('.brg').value), j = parseInt(tr.querySelector('.jml').value, 10) || 0;
+      var warn = tr.querySelector('.peringatan'), hrg = tr.querySelector('.hrg'), sub = tr.querySelector('.sub');
+      warn.textContent = ''; hrg.textContent = '-'; sub.textContent = 'Rp0';
+      if (tr.querySelector('.brg').value.trim() && !b) { warn.textContent = 'Barang tidak ditemukan'; return; }
+      if (!b) return;
+      dipakai[b.kode] = (dipakai[b.kode] || 0) + j;
+      hrg.textContent = b.d.harga > 0 ? rp(b.d.harga) : 'belum ada';
+      if (b.d.harga <= 0) { warn.textContent = 'Harga jual belum diisi (hubungi Admin)'; return; }
+      sub.textContent = rp(j * b.d.harga); t += j * b.d.harga;
+      if (dipakai[b.kode] > b.d.stok) warn.textContent = 'Stok tersisa ' + b.d.stok + ' ' + b.d.satuan;
+    });
+    total.textContent = rp(t);
+    var tr = parseFloat(terima.value);
+    kembali.textContent = isNaN(tr) ? 'Rp0' : (tr >= t ? rp(tr - t) : 'Uang kurang ' + rp(t - tr));
+  }
+  function tambah() { tb.appendChild(tpl.content.cloneNode(true)); hitung(); var in_ = tb.querySelectorAll('.brg'); in_[in_.length - 1].focus(); }
+  document.getElementById('tambahBaris').addEventListener('click', tambah);
+  tb.addEventListener('input', hitung);
+  terima.addEventListener('input', hitung);
+  tb.addEventListener('click', function (e) {
+    var b = e.target.closest('.hapus-baris');
+    if (b && tb.querySelectorAll('tr').length > 1) { b.closest('tr').remove(); hitung(); }
+  });
+  tb.addEventListener('keydown', function (e) {                    // Enter di kolom jumlah = baris baru
+    if (e.key === 'Enter' && e.target.classList.contains('jml')) { e.preventDefault(); tambah(); }
+    if (e.key === 'Enter' && e.target.classList.contains('brg')) { e.preventDefault(); e.target.closest('tr').querySelector('.jml').focus(); }
+  });
+  document.getElementById('formJual').addEventListener('submit', function (e) {
+    var tt = 0; tb.querySelectorAll('tr').forEach(function (tr) {
+      var b = cari(tr.querySelector('.brg').value), j = parseInt(tr.querySelector('.jml').value, 10) || 0;
+      if (b && b.d.harga > 0) tt += j * b.d.harga;
+    });
+    var by = parseFloat(terima.value);
+    if (isNaN(by) || by < tt) { e.preventDefault(); alert('Uang diterima kurang dari total belanja (' + rp(tt) + ').'); terima.focus(); return; }
+    if (!confirm('Konfirmasi: pembayaran sudah diterima dan transaksi akan disimpan?')) e.preventDefault();
+  });
+  if (!tb.querySelector('tr')) tambah(); else hitung();
+})();
+</script>
+{% endblock %}

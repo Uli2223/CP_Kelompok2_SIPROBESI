@@ -1,0 +1,30 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Detail Barang Masuk{% endblock %}
+{% block isi %}
+{{ k.judul('Detail Barang Masuk', 'Kembali', u('masuk_daftar')) }}
+<section class="kartu form-kartu lebar rincian">
+  <dl class="info">
+    <div><dt>No. Transaksi</dt><dd>{{ 'BM-%04d'|format(h.id_barang_masuk) }}</dd></div>
+    <div><dt>Tanggal</dt><dd>{{ h.tanggal_masuk|tgl }}</dd></div>
+    <div><dt>Supplier</dt><dd>{% if session.role == 'admin' %}<a href="{{ url_for('admin.supplier_detail', id_=h.id_supplier) }}">{{ h.nama_supplier }}</a>{% else %}{{ h.nama_supplier }}{% endif %}</dd></div>
+    <div><dt>No. Telepon</dt><dd>{{ h.no_hp or '-' }}</dd></div>
+    <div><dt>Alamat</dt><dd>{{ h.alamat or '-' }}</dd></div>
+    <div><dt>Dicatat oleh</dt><dd>{{ h.pencatat or '-' }}</dd></div>
+    <div><dt>Jumlah Barang</dt><dd>{{ items|length }} jenis, {{ total_unit|ribuan }} unit</dd></div>
+  </dl>
+  <div class="gulir">
+  <table class="data">
+    <thead><tr><th>Kode</th><th>Barang</th><th class="kn">Jumlah</th><th class="kn">Harga Beli</th><th class="kn">Subtotal</th><th class="kn">Stok Sebelum &rarr; Sesudah</th></tr></thead>
+    <tbody>
+    {% for i in items %}
+      <tr><td>{{ i.kode_barang }}</td><td>{{ i.nama_barang }}</td><td class="kn">{{ i.jumlah|ribuan }} {{ i.nama_satuan }}</td>
+          <td class="kn">{{ i.harga_beli|rupiah }}</td><td class="kn tebal">{{ i.subtotal|rupiah }}</td>
+          <td class="kn">{% if i.stok_sebelum is not none %}{{ i.stok_sebelum|ribuan }} &rarr; {{ i.stok_sesudah|ribuan }}{% else %}-{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><td colspan="4" class="kn tebal">Total Biaya</td><td class="kn tebal">{{ h.total_biaya|rupiah }}</td><td></td></tr></tfoot>
+  </table>
+  </div>
+</section>
+{% endblock %}

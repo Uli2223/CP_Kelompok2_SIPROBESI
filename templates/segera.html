@@ -1,0 +1,12 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}{{ judul }}{% endblock %}
+{% block isi %}
+{{ k.judul(judul) }}
+<section class="kartu kosong-besar">
+  <div>
+    <p style="margin:0 0 6px;font-weight:600;color:var(--ink)">Halaman {{ judul }} belum tersedia</p>
+    <p style="margin:0;font-size:12.5px">Modul ini dijadwalkan pada tahap pengembangan berikutnya.</p>
+  </div>
+</section>
+{% endblock %}

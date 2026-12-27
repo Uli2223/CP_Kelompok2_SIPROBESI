@@ -1,0 +1,53 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Data Barang{% endblock %}
+{% block isi %}
+{% set boleh = session.role == 'admin' %}
+{{ k.judul('Data Barang', 'Tambah Data Barang' if boleh else None, url_for('admin.barang_tambah')) }}
+<div class="grid-stat n4">
+  {{ k.kartu_isi('Total Barang', stok.total) }}
+  {{ k.kartu_isi('Stok Aman', stok.aman, 'hijau') }}
+  {{ k.kartu_isi('Stok Menipis', stok.menipis, 'kuning') }}
+  {{ k.kartu_isi('Di Bawah Minimum', stok.krisis, 'merah') }}
+</div>
+<form class="filter" method="get">
+  <input class="pil lebar" type="search" name="q" value="{{ q }}" placeholder="Cari Nama Barang atau Kode Barang">
+  <select class="pil" name="kategori" onchange="this.form.submit()">
+    <option value="">Kategori</option>
+    {% for c in kategori %}<option value="{{ c.id }}" {{ 'selected' if kat|string == c.id|string }}>{{ c.nama }}</option>{% endfor %}
+  </select>
+  <select class="pil" name="status" onchange="this.form.submit()">
+    <option value="">Status Stok</option>
+    <option value="aman" {{ 'selected' if status == 'aman' }}>Aman</option>
+    <option value="menipis" {{ 'selected' if status == 'menipis' }}>Menipis</option>
+    <option value="krisis" {{ 'selected' if status == 'krisis' }}>Di Bawah Minimum</option>
+  </select>
+  <button class="tombol pil" type="submit">Cari</button>
+  <a class="tombol pil" href="{{ request.path }}">Reset</a>
+  {% if boleh %}<a class="tombol pil" href="{{ url_for('admin.barang_impor') }}"><i class="fa-solid fa-file-excel"></i> Impor Harga &amp; Stok Min.</a>{% endif %}
+</form>
+<section class="kartu tabel">
+  <div class="gulir">
+  <table class="data">
+    <thead><tr><th>Kode</th><th>Nama Barang</th><th>Kategori</th><th>Satuan</th><th class="kn">Harga Beli</th><th class="kn">Harga Jual</th><th class="kn">Stok</th><th class="kn">Min</th><th>Status</th>{% if boleh %}<th>Aksi</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for b in rows %}
+      <tr>
+        <td class="mono">{{ b.kode_barang }}</td><td>{{ b.nama_barang }}</td><td>{{ b.nama_kategori }}</td><td>{{ b.nama_satuan }}</td>
+        <td class="kn">{{ b.harga_beli|rupiah }}</td><td class="kn">{{ b.harga_jual|rupiah }}</td>
+        <td class="kn tebal">{{ b.stok|ribuan }}</td><td class="kn">{{ b.stok_minimum|ribuan }}</td>
+        <td>{{ k.lencana(b.status) }}</td>{% if boleh %}
+        <td class="aksi">
+          <a class="ikon-aksi" title="Ubah" href="{{ url_for('admin.barang_ubah', kode=b.kode_barang) }}"><i class="fa-solid fa-pen"></i></a>
+          {{ k.hapus(url_for('admin.barang_hapus', kode=b.kode_barang), b.nama_barang, 'barang') }}
+        </td>{% endif %}
+      </tr>
+    {% else %}
+      <tr><td colspan="{{ 10 if boleh else 9 }}" class="kosong">Data barang tidak ditemukan.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ k.paging(pg) }}
+</section>
+{% endblock %}

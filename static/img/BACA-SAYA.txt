@@ -1,0 +1,4 @@
+Foto latar (opsional) - letakkan di folder ini:
+  bg-dashboard.jpg  -> latar semua dashboard (foto pekerja berhelm pada Gambar 5.3)
+  bg-login.jpg      -> latar halaman login (foto gudang pada Gambar 5.2)
+Tanpa file ini, aplikasi memakai latar gradasi gelap. Tidak perlu mengubah kode.

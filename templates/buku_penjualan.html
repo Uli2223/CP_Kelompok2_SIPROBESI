@@ -1,0 +1,176 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Buku Penjualan Asli{% endblock %}
+{% block isi %}
+{{ k.judul('Buku Penjualan Asli (TB Fajar Baru)', 'Rekap Penjualan Sistem', url_for('admin.penjualan_daftar'), 'Arsip & verifikasi catatan buku penjualan fisik dari Excel tanpa mengganggu stok maupun transaksi kasir.') }}
+
+<div class="tab-filter" style="margin-bottom:14px">
+  <a href="{{ url_for('admin.penjualan_daftar') }}">Penjualan Sistem (Kasir)</a>
+  <a class="aktif" href="{{ url_for('admin.buku_penjualan_daftar') }}">Buku Penjualan Asli ({{ ring.total_baris|ribuan }})</a>
+</div>
+
+<div class="catatan">
+  <i class="fa-solid fa-circle-info"></i>
+  <span>Data ini disimpan <b>terpisah dari stok toko</b> agar catatan tulisan tangan yang belum selesai diperiksa (<b>{{ ring.perlu_cek|ribuan }}</b> baris bertanda <i>Perlu cek</i> dan <b>{{ ring.tgl_kosong|ribuan }}</b> baris tanpa tanggal) tidak mengacaukan jumlah stok, struk kasir, maupun perkiraan stok.</span>
+</div>
+
+<div class="grid-stat n4">
+  {{ k.stat('Total Omzet Tercatat', ring.total_omzet|rupiah, (ring.tgl_awal|tgl ~ ' – ' ~ ring.tgl_akhir|tgl) if ring.tgl_awal else 'Belum ada data') }}
+  {{ k.stat('Total Baris Buku', ring.total_baris|ribuan, ring.total_hari|ribuan ~ ' tanggal · ' ~ ring.harga_kosong|ribuan ~ ' tanpa nominal') }}
+  {{ k.stat('Nota Harian Unik', ring.total_nota|ribuan, 'Nomor nota reset per hari') }}
+  {{ k.stat('Status Verifikasi', ring.sudah_cek|ribuan ~ ' / ' ~ ring.total_baris|ribuan, ring.jelas|ribuan ~ ' Jelas · ' ~ ring.perlu_cek|ribuan ~ ' Perlu cek', 'fa-triangle-exclamation', 'kuning-ikon' if ring.perlu_cek else 'hijau-ikon') }}
+</div>
+
+<div class="split-2">
+  <section class="kartu grafik">
+    <div class="kartu-kepala">
+      <h3><i class="fa-solid fa-chart-column redup"></i> Omzet Harian Buku Penjualan</h3>
+      <span class="redup tabular" style="font-size:12px">{{ grafik.labels|length }} hari tercatat</span>
+    </div>
+    <div class="kanvas" style="height:220px"><canvas id="grafikBuku"></canvas></div>
+  </section>
+
+  <section class="kartu" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
+    <div>
+      <h3 style="margin:0 0 6px;font-family:var(--font-display);font-size:14.5px;font-weight:600">
+        <i class="fa-solid fa-file-excel redup"></i> Impor Excel (.xlsx)
+      </h3>
+      <p class="redup" style="margin:0;font-size:12.5px;line-height:1.5">
+        Unggah file Excel catatan penjualan. Baris yang sudah pernah masuk akan otomatis dilewati sehingga tidak dobel.
+      </p>
+    </div>
+    <form method="post" action="{{ url_for('admin.buku_penjualan_impor') }}" enctype="multipart/form-data" style="display:flex;flex-direction:column;gap:10px">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input class="isian berkas" type="file" name="berkas" accept=".xlsx" required aria-label="Pilih file Excel buku penjualan">
+      <button class="tombol utama" type="submit" style="justify-content:center">
+        <i class="fa-solid fa-upload"></i> Impor Data Penjualan
+      </button>
+    </form>
+  </section>
+</div>
+
+<form class="filter" method="get">
+  <input class="pil lebar" type="search" name="q" value="{{ q }}" placeholder="Cari barang, no. nota, atau nama foto...">
+  <select class="pil" name="keterbacaan" onchange="this.form.submit()">
+    <option value="">Semua Keterbacaan</option>
+    <option value="Jelas" {{ 'selected' if kb == 'Jelas' }}>Jelas</option>
+    <option value="Perlu cek" {{ 'selected' if kb == 'Perlu cek' }}>Perlu cek</option>
+  </select>
+  <select class="pil" name="cek" onchange="this.form.submit()">
+    <option value="">Semua Status Cek</option>
+    <option value="Tidak" {{ 'selected' if cek == 'Tidak' }}>Belum dicek</option>
+    <option value="Ya" {{ 'selected' if cek == 'Ya' }}>Sudah dicek</option>
+  </select>
+  <label class="pil tgl">Dari <input type="date" name="dari" value="{{ dari }}" onchange="this.form.submit()"></label>
+  <label class="pil tgl">Sampai <input type="date" name="sampai" value="{{ sampai }}" onchange="this.form.submit()"></label>
+  <button class="tombol pil" type="submit">Cari</button>
+  <a class="tombol pil" href="{{ url_for('admin.buku_penjualan_daftar') }}">Reset</a>
+</form>
+
+<section class="kartu tabel">
+  <div class="gulir">
+    <table class="data">
+      <thead>
+        <tr>
+          <th class="kn">Baris</th>
+          <th>Tanggal</th>
+          <th>Nota</th>
+          <th>Barang (Catatan Buku)</th>
+          <th class="kn">Jumlah</th>
+          <th class="kn">Total (Rp)</th>
+          <th>Keterbacaan</th>
+          <th>Verifikasi</th>
+          <th>Sumber Foto</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td class="kn redup mono">{{ r.baris_excel }}</td>
+          <td class="tabular">{% if r.tanggal_transaksi %}{{ r.tanggal_transaksi|tgl }}{% else %}<span class="redup">{{ r.tanggal_teks or '-' }}</span>{% endif %}</td>
+          <td class="mono">{{ r.no_nota or '-' }}{% if r.ref_nota %}<br><small class="redup">{{ r.ref_nota }}</small>{% endif %}</td>
+          <td style="white-space:normal;min-width:190px">
+            <strong>{{ r.nama_barang_buku or '(kosong)' }}</strong>
+            {% if r.kode_barang_cocok %}<br><small class="redup">Cocok: <span class="mono">{{ r.kode_barang_cocok }}</span></small>{% endif %}
+          </td>
+          <td class="kn tabular">{{ r.jumlah_teks or '-' }}{% if r.satuan %} <small class="redup">{{ r.satuan }}</small>{% endif %}</td>
+          <td class="kn tebal tabular">{% if r.total_rp is not none and r.total_rp > 0 %}{{ r.total_rp|rupiah }}{% else %}<span class="redup">-</span>{% endif %}</td>
+          <td>
+            <span class="lencana {{ 'aman' if r.keterbacaan == 'Jelas' else 'menipis' }}">{{ r.keterbacaan }}</span>
+          </td>
+          <td>
+            <form method="post" action="{{ url_for('admin.buku_penjualan_cek', id_=r.id_buku) }}" style="margin:0">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="tombol kecil {{ 'utama' if r.sudah_dicek == 'Ya' else '' }}" title="Ubah status verifikasi">
+                <i class="fa-solid {{ 'fa-check' if r.sudah_dicek == 'Ya' else 'fa-circle-question' }}"></i>
+                {{ 'Dicek' if r.sudah_dicek == 'Ya' else 'Tandai' }}
+              </button>
+            </form>
+          </td>
+          <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ r.foto_sumber or '' }}">
+            <small class="redup">{{ r.foto_sumber or '-' }}</small>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="9" class="kosong">Belum ada data buku penjualan yang cocok dengan filter.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ k.paging(pg) }}
+</section>
+{% endblock %}
+
+{% block skrip %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.js') }}"></script>
+<script>
+  (function () {
+    var el = document.getElementById('grafikBuku');
+    var data = {{ grafik|tojson }};
+    if (!el || !window.Chart || !data.labels.length) return;
+    var w = window.warnaTema ? window.warnaTema() : { teks: '#334155', sub: '#64748b', garis: 'rgba(15,23,42,.08)' };
+    new Chart(el, {
+      type: 'bar',
+      data: {
+        labels: data.labels,
+        datasets: [{
+          label: 'Omzet Harian (Rp)',
+          data: data.omzet,
+          backgroundColor: 'rgba(15, 39, 68, 0.82)',
+          hoverBackgroundColor: '#d97706',
+          borderRadius: 3,
+          maxBarThickness: 18
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: function (ctx) {
+                return 'Rp ' + Number(ctx.parsed.y || 0).toLocaleString('id-ID');
+              }
+            }
+          }
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: w.sub, maxTicksLimit: 12, font: { size: 11 } }, border: { color: w.garis } },
+          y: {
+            grid: { color: w.garis },
+            border: { display: false },
+            ticks: {
+              color: w.sub,
+              font: { size: 11 },
+              callback: function (v) {
+                return v >= 1000000 ? (v / 1000000).toFixed(1) + ' jt' : (v / 1000).toFixed(0) + ' rb';
+              }
+            }
+          }
+        }
+      }
+    });
+  })();
+</script>
+{% endblock %}

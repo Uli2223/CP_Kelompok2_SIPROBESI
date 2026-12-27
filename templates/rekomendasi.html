@@ -1,0 +1,34 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Rekomendasi Restock{% endblock %}
+{% block isi %}
+{{ k.judul('Rekomendasi Restock') }}
+<p>Saran belanja = perkiraan kebutuhan + pesanan proyek aktif yang belum dikirim &minus; stok yang ada di toko saat ini. Jalankan menu <strong>Prediksi Stok</strong> untuk memperbarui angka perkiraan.</p>
+<div class="grid-stat n4">
+{% for x in rows %}
+  <section class="kartu" style="padding:16px">
+    <strong>{{ x.nama_barang }}</strong>
+    <p>
+      Stok fisik {{ x.stok|ribuan }}{% if x.komitmen_proyek %} &middot; Terikat proyek {{ x.komitmen_proyek|ribuan }} (bebas {{ x.stok_bebas|ribuan }}){% endif %}<br>
+      Prediksi {{ x.jumlah_prediksi|ribuan }} {{ x.nama_satuan }}{% if x.horizon_minggu %} ({{ x.horizon_minggu }} mgg){% endif %}<br>
+      <small class="redup">
+        {{ x.tanggal_prediksi|tgl }}{% if x.model_dipilih %} &middot; {{ x.model_dipilih }}{% endif %}{% if x.akurasi is not none %} ({{ (x.akurasi * 100)|round|int }}%){% endif %}
+      </small>
+    </p>
+    <h3>Beli {{ x.saran|ribuan }} {{ x.nama_satuan }}</h3>
+    {% if session.role == 'admin' %}
+      {% if x.status %}<p>Status: {{ x.status }}</p>
+      {% else %}
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="id_prediksi" value="{{ x.id_prediksi }}">
+        <input type="hidden" name="jumlah" value="{{ x.saran }}">
+        <button class="tombol pil">Tandai dipesan</button>
+      </form>
+      {% endif %}
+      <a class="tombol pil" href="{{ url_for('admin.masuk_tambah', barang=x.kode_barang, jumlah=x.saran) }}">Catat Barang Masuk</a>
+    {% endif %}
+  </section>
+{% else %}<p>Belum ada barang yang perlu dibeli, atau prediksi belum dijalankan.</p>{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,55 @@
+
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - SIPRO BESI{% endblock %}
+
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+
+<div class="welcome">
+    <h2>Selamat Datang di SIPRO BESI</h2>
+    <p>Sistem Informasi Pengelolaan Data Toko Besi Fajar Baru Godean.</p>
+</div>
+
+<div class="dashboard-cards">
+
+    <div class="card">
+        <div class="card-icon blue">B</div>
+        <div>
+            <p>Total Barang</p>
+            <h2>{{ total_barang }}</h2>
+            <span>Data barang tersedia</span>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-icon green">K</div>
+        <div>
+            <p>Total Kategori</p>
+            <h2>{{ total_kategori }}</h2>
+            <span>Kategori barang</span>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-icon orange">S</div>
+        <div>
+            <p>Total Satuan</p>
+            <h2>{{ total_satuan }}</h2>
+            <span>Jenis satuan barang</span>
+        </div>
+    </div>
+
+</div>
+
+<div class="dashboard-info">
+    <h3>Informasi Sistem</h3>
+    <p>
+        Dashboard ini digunakan untuk melihat ringkasan
+        data barang, kategori, dan satuan pada Toko Besi
+        Fajar Baru Godean.
+    </p>
+</div>
+
+{% endblock %}

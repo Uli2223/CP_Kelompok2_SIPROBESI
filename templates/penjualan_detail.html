@@ -1,0 +1,38 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}Detail Penjualan{% endblock %}
+{% block isi %}
+{{ k.judul('Detail Penjualan', 'Kembali', u('penjualan_daftar')) }}
+<section class="kartu form-kartu lebar rincian">
+  <dl class="info">
+    <div><dt>No. Transaksi</dt><dd>{{ h.no_transaksi }}</dd></div>
+    <div><dt>Waktu</dt><dd>{{ h.waktu|waktu if h.waktu else (h.tanggal_transaksi|tgl) }}</dd></div>
+    <div><dt>Kasir</dt><dd>{{ h.kasir or '-' }}</dd></div>
+    <div><dt>Jumlah Barang</dt><dd>{{ items|length }} jenis, {{ total_unit|ribuan }} unit</dd></div>
+  </dl>
+  <div class="gulir">
+  <table class="data">
+    <thead><tr><th>Kode</th><th>Barang</th><th>Kategori</th><th class="kn">Jumlah</th><th class="kn">Harga Jual</th><th class="kn">Subtotal</th><th class="kn">Stok Sebelum &rarr; Sesudah</th></tr></thead>
+    <tbody>
+    {% for i in items %}
+      <tr><td>{{ i.kode_barang }}</td><td>{{ i.nama_barang }}</td><td>{{ i.nama_kategori }}</td>
+          <td class="kn">{{ i.jumlah|ribuan }} {{ i.nama_satuan }}</td><td class="kn">{{ i.harga_jual|rupiah }}</td>
+          <td class="kn tebal">{{ i.subtotal|rupiah }}</td>
+          <td class="kn">{% if i.stok_sebelum is not none %}{{ i.stok_sebelum|ribuan }} &rarr; {{ i.stok_sesudah|ribuan }}{% else %}-{% endif %}</td></tr>
+    {% else %}
+      <tr><td colspan="7" class="kosong">Tidak ada rincian barang.</td></tr>
+    {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr><td colspan="5" class="kn tebal">Total Belanja</td><td class="kn tebal">{{ h.total_harga|rupiah }}</td><td></td></tr>
+      <tr><td colspan="5" class="kn">Uang Bayar</td><td class="kn">{{ h.uang_bayar|rupiah if h.uang_bayar is not none else '-' }}</td><td></td></tr>
+      <tr><td colspan="5" class="kn">Kembalian</td><td class="kn">{{ h.kembalian|rupiah if h.kembalian is not none else '-' }}</td><td></td></tr>
+    </tfoot>
+  </table>
+  </div>
+  <div class="baris-tombol">
+    <a class="tombol utama" href="{{ u('penjualan_struk', no=h.no_transaksi) }}"><i class="fa-solid fa-receipt"></i> Cetak Struk</a>
+    {% if session.role == 'kasir' %}<a class="tombol pil" href="{{ u('penjualan_baru') }}">Transaksi Baru</a>{% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="id" data-tema="terang">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}SIPRO-BESI{% endblock %} · Fajar Baru</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon.png') }}">
+  <script>
+    (function () {
+      var t = 'terang';
+      try { t = localStorage.getItem('tema') || 'terang'; } catch (e) {}
+      document.documentElement.setAttribute('data-tema', t);
+    })();
+    window.warnaTema = function () {
+      var s = getComputedStyle(document.documentElement);
+      return {
+        teks: s.getPropertyValue('--grafik-teks').trim() || '#334155',
+        sub: s.getPropertyValue('--grafik-sub').trim() || '#64748b',
+        garis: s.getPropertyValue('--grafik-garis').trim() || 'rgba(15,23,42,.08)'
+      };
+    };
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fa/css/all.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/motion.css') }}">
+</head>
+<body class="halaman-app">
+{% if baru_login in ('admin', 'kasir', 'pemilik') %}
+  {% set role_meta = {
+    'admin':   ('ADMIN · CONTROL', 'Memuat Panel Kontrol Admin', 'Sinkronisasi stok gudang, transaksi, dan data master'),
+    'kasir':   ('KASIR · TERMINAL', 'Membuka Terminal Kasir', 'Menyiapkan antrean transaksi dan katalog harga aktif'),
+    'pemilik': ('PEMILIK · EKSEKUTIF', 'Menyiapkan Ringkasan Bisnis', 'Merangkum performa penjualan dan kondisi persediaan')
+  }[baru_login] %}
+  <div class="sb-role-overlay sb-grid-bg sb-role-{{ baru_login }}" id="sbRoleOverlay" data-role="{{ baru_login }}" aria-live="polite">
+    <div class="sb-role-card">
+      <div class="sb-role-logo">
+        <img src="{{ url_for('static', filename='images/logo-sipro-besi-trimmed.png') }}" alt="SIPRO-BESI TB. Fajar Baru Godean">
+      </div>
+      <span class="sb-role-tag">{{ role_meta[0] }}</span>
+      <h2 class="sb-role-title">{{ role_meta[1] }}</h2>
+      <p class="sb-role-sub">{{ role_meta[2] }}</p>
+      <div class="sb-role-track"><div class="sb-role-fill"></div></div>
+    </div>
+  </div>
+{% endif %}
+
+<div class="sb-logout-overlay" id="sbLogoutOverlay" hidden aria-live="polite">
+  <div class="sb-logout-logo">
+    <img src="{{ url_for('static', filename='images/logo-sipro-besi-trimmed.png') }}" alt="SIPRO-BESI">
+  </div>
+  <div class="sb-logout-line"></div>
+  <p class="sb-logout-text">Menutup sesi dengan aman...</p>
+</div>
+
+<div class="app">
+  <div class="tirai-sidebar" id="tiraiSidebar"></div>
+
+  <aside class="kiri" aria-label="Navigasi utama">
+    <a class="merek-app" href="{{ url_for(session.role ~ '.dashboard') }}">
+      <span class="merek-emblem-plate"><img src="{{ url_for('static', filename='images/logo-sipro-besi-emblem.png') }}" alt="Logo SIPRO-BESI"></span>
+      <span class="merek-teks">
+        <strong>SIPRO-BESI</strong>
+        <small>Toko Besi Fajar Baru · Godean</small>
+      </span>
+    </a>
+
+    <div class="sapaan">
+      <div class="sapaan-info">
+        <small>Pengguna</small>
+        <strong>{{ session.nama }}</strong>
+      </div>
+      <span class="sapaan-peran">{{ session.role }}</span>
+    </div>
+
+    <nav class="menu">
+      {% for m in menu %}
+        {% if m.tipe == 'tunggal' %}
+          <a href="{{ m.path }}" class="{{ 'aktif' if m.aktif else '' }}" title="{{ m.info }}">
+            {{ m.icon }}<span>{{ m.label }}</span>
+          </a>
+        {% else %}
+          <details class="grup {{ 'berisi-aktif' if m.aktif else '' }}" {{ 'open' if m.aktif }}>
+            <summary title="{{ m.info }}">
+              {{ m.icon }}<span>{{ m.nama }}</span>
+              {% if m.nama == 'Proyek & Pengiriman' and proyek_alert %}
+                <span class="badge-nav" title="{{ proyek_alert }} peringatan proyek">{{ proyek_alert }}</span>
+              {% endif %}
+              <i class="fa-solid fa-chevron-down panah"></i>
+            </summary>
+            <div class="anak">
+              {% for a in m.anak %}
+              <a href="{{ a.path }}" class="{{ 'aktif' if a.aktif else '' }}" title="{{ a.info }}">
+                <span class="nama-anak">{{ a.label }}</span>
+                {% if a.kunci == 'proyek-jadwal' and proyek_alert %}
+                  <span class="badge-nav">{{ proyek_alert }}</span>
+                {% endif %}
+              </a>
+              {% endfor %}
+            </div>
+          </details>
+        {% endif %}
+      {% endfor %}
+    </nav>
+
+    <div class="sidebar-kaki">
+      <a href="{{ url_for('auth.logout') }}" data-logout="true"><i class="fa-solid fa-right-from-bracket"></i><span>Keluar</span></a>
+    </div>
+  </aside>
+
+  <main class="kanan">
+    <header class="topbar">
+      <button type="button" class="tombol-menu" id="tombolMenu" aria-label="Buka menu navigasi">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+
+      <form class="cari" method="get" action="{{ alamat_cari }}" role="search">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="search" name="q" value="{{ request.args.get('q', '') }}" placeholder="Cari kode atau nama barang..." aria-label="Cari kode atau nama barang">
+      </form>
+
+      <div class="topbar-kanan">
+        <button type="button" class="bulat-ikon tombol-tema" id="tombolTema" title="Ganti mode terang / gelap" aria-label="Ganti mode terang atau gelap">
+          <i class="fa-solid fa-sun ikon-ke-terang"></i>
+          <i class="fa-solid fa-moon ikon-ke-gelap"></i>
+        </button>
+
+        {% set total_alert = notif + (proyek_alert or 0) %}
+        <details class="profil notif">
+          <summary class="bulat-ikon" title="{{ total_alert }} peringatan operasional" aria-label="Notifikasi stok dan proyek">
+            <i class="fa-solid fa-bell"></i>
+            {% if total_alert %}<span class="angka-notif">{{ total_alert if total_alert < 99 else '99+' }}</span>{% endif %}
+          </summary>
+          <div class="profil-isi notif-isi">
+            <div class="notif-kepala">
+              <strong>Peringatan Operasional</strong>
+              <span class="redup tabular">{{ total_alert }} item</span>
+            </div>
+
+            {% if proyek_alert %}
+              <div class="notif-subjudul">Proyek &amp; Pengiriman</div>
+              <ul>
+                {% if proyek_ring.terlambat %}
+                <li class="terlambat">
+                  <div><b>{{ proyek_ring.terlambat }} pengiriman terlambat</b>
+                  <small>Melewati tanggal target dan sisa barang belum 0</small></div>
+                </li>
+                {% endif %}
+                {% if proyek_ring.barang_shortfall %}
+                <li class="kurang">
+                  <div><b>{{ proyek_ring.barang_shortfall }} barang stoknya kurang untuk proyek</b>
+                  <small>Pesanan yang segera dikirim melebihi stok di toko</small></div>
+                </li>
+                {% endif %}
+              </ul>
+            {% endif %}
+
+            {% if notif_daftar %}
+              <div class="notif-subjudul">Stok Minimum Toko</div>
+              <ul>
+                {% for n in notif_daftar[:4] %}
+                <li class="{{ n.status }}">
+                  <div><b>{{ n.nama_barang }}</b>
+                  <small>Sisa {{ n.stok }} (min {{ n.stok_minimum }}) &middot; {{ 'Di bawah minimum' if n.status == 'krisis' else 'Mendekati minimum' }}</small></div>
+                </li>
+                {% endfor %}
+              </ul>
+            {% elif not proyek_alert %}
+              <p class="kosong-notif">Tidak ada peringatan. Stok dan jadwal proyek aman.</p>
+            {% endif %}
+
+            <div class="notif-aksi">
+              <a href="{{ url_for(session.role ~ '.proyek_jadwal') }}">Jadwal Proyek</a>
+              <a href="{{ alamat_notif }}">Stok Minimum ({{ notif }})</a>
+            </div>
+          </div>
+        </details>
+
+        <details class="profil akun">
+          <summary class="bulat-ikon" aria-label="Akun pengguna"><i class="fa-solid fa-user"></i></summary>
+          <div class="profil-isi">
+            <strong>{{ session.nama }}</strong>
+            <span>Peran: {{ session.role|capitalize }}</span>
+            <a href="{{ url_for('auth.logout') }}" class="keluar" data-logout="true"><i class="fa-solid fa-right-from-bracket"></i> Keluar</a>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <div class="konten">
+      {% with pesan = get_flashed_messages(with_categories=true) %}
+        {% for kategori, isi in pesan %}
+          <div class="pesan {{ kategori }}" role="status">{{ isi }}</div>
+        {% endfor %}
+      {% endwith %}
+
+      {% block isi %}{% endblock %}
+    </div>
+  </main>
+</div>
+<script>
+  (function () {
+    function segarkanGrafik() {
+      if (!window.Chart || !Chart.instances) return;
+      var w = window.warnaTema();
+      Object.keys(Chart.instances).forEach(function (k) {
+        var o = Chart.instances[k].options;
+        if (o.plugins && o.plugins.legend && o.plugins.legend.labels) o.plugins.legend.labels.color = w.teks;
+        if (o.scales && o.scales.x) {
+          if (o.scales.x.ticks) o.scales.x.ticks.color = w.sub;
+          if (o.scales.x.border) o.scales.x.border.color = w.garis;
+        }
+        if (o.scales && o.scales.y) {
+          if (o.scales.y.grid) o.scales.y.grid.color = w.garis;
+          if (o.scales.y.ticks && o.scales.y.ticks.display !== false) o.scales.y.ticks.color = w.sub;
+        }
+        Chart.instances[k].update('none');
+      });
+    }
+    var btnTema = document.getElementById('tombolTema');
+    if (btnTema) {
+      btnTema.addEventListener('click', function () {
+        var baru = document.documentElement.getAttribute('data-tema') === 'terang' ? 'gelap' : 'terang';
+        document.documentElement.setAttribute('data-tema', baru);
+        try { localStorage.setItem('tema', baru); } catch (e) {}
+        segarkanGrafik();
+      });
+    }
+    var btnMenu = document.getElementById('tombolMenu');
+    var tirai = document.getElementById('tiraiSidebar');
+    if (btnMenu && tirai) {
+      btnMenu.addEventListener('click', function () { document.body.classList.toggle('sidebar-buka'); });
+      tirai.addEventListener('click', function () { document.body.classList.remove('sidebar-buka'); });
+    }
+    document.querySelectorAll('details.grup').forEach(function (d) {
+      d.addEventListener('toggle', function () {
+        if (!d.open) return;
+        document.querySelectorAll('details.grup[open]').forEach(function (x) { if (x !== d) x.removeAttribute('open'); });
+      });
+    });
+    document.addEventListener('click', function (e) {
+      document.querySelectorAll('details.profil[open]').forEach(function (d) {
+        if (!d.contains(e.target)) d.removeAttribute('open');
+      });
+    });
+    segarkanGrafik();
+  })();
+</script>
+<script src="{{ url_for('static', filename='js/motion.js') }}"></script>
+{% block skrip %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,264 @@
+{# Komponen UI SIPRO-BESI (Ledger & Warehouse System) #}
+
+{% macro stat(judul, angka, sub, ikon='', warna='') %}
+{% set rail = 'merah' if 'kuning-ikon' in warna else ('hijau' if 'hijau-ikon' in warna else '') %}
+<section class="kartu stat {{ rail }}">
+  <h3>{{ judul }}</h3>
+  <p class="angka {{ 'kecil' if angka|string|length > 9 else '' }}">{{ angka }}</p>
+  <p class="sub">{% if ikon %}<i class="fa-solid {{ ikon }} {{ warna }}"></i> {% endif %}{{ sub }}</p>
+</section>
+{% endmacro %}
+
+{% macro grafik(id, kiri, kanan, judul='Aktivitas 30 Hari Terakhir') %}
+<section class="kartu span2 grafik">
+  <div class="kartu-kepala">
+    <h3><i class="fa-solid fa-chart-line redup"></i> {{ judul }}</h3>
+  </div>
+  <div class="kanvas"><canvas id="{{ id }}"></canvas></div>
+  <div class="kaki"><span>{{ kiri }}</span><span>{{ kanan }}</span></div>
+</section>
+{% endmacro %}
+
+{% macro status_persediaan(stok) %}
+{% set tot = stok.total if stok.total > 0 else 1 %}
+<section class="kartu span2 status">
+  <div class="kartu-kepala">
+    <h3><i class="fa-solid fa-warehouse redup"></i> Kondisi Stok Barang</h3>
+    <a href="{{ url_for(session.role ~ '.stok_daftar') }}">Lihat semua</a>
+  </div>
+  <div class="bar-kesehatan" aria-label="Distribusi status stok">
+    <span class="seg-krisis" style="width:{{ (stok.krisis / tot * 100)|round(1) }}%" title="Krisis: {{ stok.krisis }}"></span>
+    <span class="seg-menipis" style="width:{{ (stok.menipis / tot * 100)|round(1) }}%" title="Menipis: {{ stok.menipis }}"></span>
+    <span class="seg-aman" style="width:{{ (stok.aman / tot * 100)|round(1) }}%" title="Aman: {{ stok.aman }}"></span>
+  </div>
+  <div class="tiga">
+    {% for nama, dot, n, pct in [
+      ('Stok Kritis', 'merah', stok.krisis, (stok.krisis / tot * 100)|round|int),
+      ('Menipis', 'kuning', stok.menipis, (stok.menipis / tot * 100)|round|int),
+      ('Aman', 'hijau', stok.aman, (stok.aman / tot * 100)|round|int)
+    ] %}
+    <div class="satu">
+      <span class="label-bar"><span class="dot {{ dot }}"></span>{{ nama }}</span>
+      <span class="jumlah">{{ n|ribuan }}</span>
+      <small>{{ pct }}% dari total</small>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endmacro %}
+
+{% macro stok_minimum(minimum) %}
+<section class="kartu span2">
+  <div class="kartu-kepala">
+    <h3><i class="fa-solid fa-triangle-exclamation kuning-ikon"></i> Stok di Bawah Minimum</h3>
+    <a href="{{ url_for(session.role ~ '.stok_minimum', status='krisis') }}">Lihat semua</a>
+  </div>
+  <div class="putih">
+    <table>
+      <thead><tr><th>Barang</th><th class="kn">Stok</th><th class="kn">Minimum</th></tr></thead>
+      <tbody>
+      {% for b in minimum %}
+        <tr>
+          <td>{{ b.nama_barang }}</td>
+          <td class="kn merah-teks tebal">{{ b.stok|ribuan }}</td>
+          <td class="kn">{{ b.stok_minimum|ribuan }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="3" class="kosong">Semua stok di atas batas minimum.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endmacro %}
+
+{% macro tabel_putih(judul, kolom, baris, kosong='Belum ada data', tautan=None, label_tautan='Lihat semua') %}
+<section class="kartu span2">
+  <div class="kartu-kepala">
+    <h3>{{ judul }}</h3>
+    {% if tautan %}<a href="{{ tautan }}">{{ label_tautan }}</a>{% endif %}
+  </div>
+  <div class="putih">
+    <table>
+      <thead><tr>{% for k in kolom %}<th class="{{ 'kn' if loop.last else '' }}">{{ k }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for r in baris %}
+        <tr>{% for c in r %}<td class="{{ 'kn tebal' if loop.last else '' }}">{{ c }}</td>{% endfor %}</tr>
+      {% else %}
+        <tr><td colspan="{{ kolom|length }}" class="kosong">{{ kosong }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endmacro %}
+
+{% macro ringkasan_proyek_dashboard(ring, prioritas, shortfall) %}
+<section class="kartu span4 band-proyek {{ 'waspada' if (ring.terlambat or ring.barang_shortfall) else '' }}">
+  <div class="kartu-kepala">
+    <h3><i class="fa-solid fa-helmet-safety redup"></i> Prioritas Proyek &amp; Pengiriman</h3>
+    <div class="aksi-judul">
+      <a href="{{ url_for(session.role ~ '.proyek_jadwal') }}">Jadwal &amp; Stok</a>
+      <span class="redup">&middot;</span>
+      <a href="{{ url_for(session.role ~ '.proyek_daftar') }}">Semua Proyek</a>
+    </div>
+  </div>
+  <div class="daftar-ringkas">
+    <a class="mini-kpi ok" href="{{ url_for(session.role ~ '.proyek_daftar', status='Aktif') }}">
+      <span>Proyek Aktif</span><strong>{{ ring.aktif|ribuan }}</strong>
+    </a>
+    <a class="mini-kpi {{ 'bahaya' if ring.terlambat else '' }}" href="{{ url_for(session.role ~ '.proyek_jadwal', filter='terlambat') }}">
+      <span>Pengiriman Terlambat</span><strong>{{ ring.terlambat|ribuan }}</strong>
+    </a>
+    <a class="mini-kpi {{ 'peringatan' if ring.barang_shortfall else '' }}" href="{{ url_for(session.role ~ '.proyek_jadwal', filter='kurang') }}">
+      <span>Barang Stok Kurang (7 hari)</span><strong>{{ ring.barang_shortfall|ribuan }}</strong>
+    </a>
+  </div>
+  {% if prioritas %}
+  <div class="putih">
+    <table>
+      <thead>
+        <tr><th>Proyek</th><th>Barang</th><th>Target</th><th class="kn">Sisa</th><th class="kn">Stok</th><th>Status</th><th></th></tr>
+      </thead>
+      <tbody>
+      {% for it in prioritas %}
+        <tr>
+          <td><strong>{{ it.nama_proyek }}</strong><br><small class="redup">{{ it.nama_pic }}</small></td>
+          <td>{{ it.nama_barang }}</td>
+          <td class="tabular">{{ it.tanggal_target|tgl }}</td>
+          <td class="kn tebal">{{ it.sisa|ribuan }} {{ it.nama_satuan }}</td>
+          <td class="kn {{ 'merah-teks tebal' if it.status_stok == 'kurang' else '' }}">{{ it.stok|ribuan }}</td>
+          <td>
+            {% if it.status_kirim == 'terlambat' %}
+              <span class="lencana terlambat">Terlambat {{ it.terlambat_hari }}h</span>
+            {% endif %}
+            {% if it.status_stok == 'kurang' %}
+              <span class="lencana kurang">Kurang {{ it.kurang|ribuan }} {{ it.nama_satuan }}</span>
+            {% elif it.status_kirim != 'terlambat' %}
+              <span class="lencana {{ it.status_kirim }}">{{ it.label_kirim }}</span>
+            {% endif %}
+          </td>
+          <td class="kn"><a class="tombol kecil" href="{{ url_for(session.role ~ '.proyek_detail', id_=it.id_proyek) }}">Buka</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif ring.aktif == 0 %}
+    <p class="redup" style="margin:4px 0 0;font-size:12.5px">Belum ada proyek konstruksi aktif. {% if session.role == 'admin' %}<a href="{{ url_for('admin.proyek_tambah') }}" style="color:var(--accent);font-weight:600">Tambah proyek pertama</a>.{% endif %}</p>
+  {% else %}
+    <p class="redup" style="margin:4px 0 0;font-size:12.5px">Tidak ada pengiriman terlambat atau kekurangan stok untuk 7 hari ke depan.</p>
+  {% endif %}
+</section>
+{% endmacro %}
+
+{% macro skrip_grafik(id, grafik) %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.js') }}"></script>
+<script>
+(function () {
+  var g = {{ grafik|tojson }};
+  var w = window.warnaTema();
+  new Chart(document.getElementById('{{ id }}'), {
+    type: 'line',
+    data: {
+      labels: g.labels,
+      datasets: g.datasets.map(function (d) {
+        return {
+          label: d.label, data: d.data, yAxisID: d.axis,
+          borderColor: d.color, backgroundColor: d.color,
+          pointBackgroundColor: d.color, pointRadius: 2, pointHoverRadius: 4,
+          borderWidth: 2, tension: 0.3
+        };
+      })
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: {mode: 'index', intersect: false},
+      plugins: {
+        legend: {position: 'top', align: 'end', labels: {usePointStyle: true, boxWidth: 7, boxHeight: 7, color: w.teks, font: {size: 11}}}
+      },
+      scales: {
+        x: {
+          grid: {display: false}, border: {color: w.garis},
+          ticks: {color: w.sub, font: {size: 10}, autoSkip: true, maxTicksLimit: 10, maxRotation: 0}
+        },
+        y: {beginAtZero: true, grace: '12%', grid: {color: w.garis}, border: {display: false}, ticks: {color: w.sub, precision: 0, font: {size: 10}}},
+        y2: {display: false, beginAtZero: true, grace: '12%'},
+        y3: {display: false, beginAtZero: true, grace: '12%'}
+      }
+    }
+  });
+})();
+</script>
+{% endmacro %}
+
+
+{# ===== Komponen halaman daftar & form ===== #}
+{% macro judul(teks, tombol=None, url=None, sub=None) %}
+<div class="baris-judul">
+  <div class="judul-wrap">
+    <h1 class="judul-halaman">{{ teks }}</h1>
+    {% if sub %}<p class="sub-halaman">{{ sub }}</p>{% endif %}
+  </div>
+  {% if tombol %}
+  <div class="aksi-judul">
+    <a class="tombol {{ 'utama' if tombol.startswith('Tambah') or tombol.startswith('Catat') or tombol.startswith('Transaksi') else '' }}" href="{{ url }}">{{ tombol }}</a>
+  </div>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro kartu_isi(judul, angka, warna='', teks=None) %}
+<section class="kartu isi {{ warna }}">
+  <h3>{{ judul }}</h3>
+  <p class="angka {{ 'kecil' if teks and teks|length > 10 else '' }}" {% if warna == 'nama' %}title="{{ teks }}"{% endif %}>{{ teks if teks is not none else angka|ribuan }}</p>
+</section>
+{% endmacro %}
+
+{% macro lencana(status, jenis='stok') %}
+{% set label = {'krisis': 'Di Bawah Min.', 'menipis': 'Menipis', 'aman': 'Aman'} if jenis == 'stok'
+   else {'krisis': 'Di Bawah Minimum', 'menipis': 'Mendekati Minimum', 'aman': 'Di Atas Minimum'} %}
+<span class="lencana {{ status }}">{{ label[status] }}</span>
+{% endmacro %}
+
+{% macro paging(pg) %}
+<div class="tabel-kaki">
+  <p class="info-total">Total {{ pg.total|ribuan }} data{% if pg.pages > 1 %} &middot; Halaman {{ pg.page }} dari {{ pg.pages }}{% endif %}</p>
+  {% if pg.pages > 1 %}
+  <nav class="paging" aria-label="Paginasi">
+    {% if pg.page > 1 %}<a href="{{ qs(page=pg.page - 1) }}" aria-label="Sebelumnya">&laquo;</a>{% endif %}
+    {% for n in range(1, pg.pages + 1) %}
+      {% if n == 1 or n == pg.pages or (n - pg.page)|abs <= 2 %}
+        <a href="{{ qs(page=n) }}" class="{{ 'ini' if n == pg.page else '' }}">{{ n }}</a>
+      {% elif (n - pg.page)|abs == 3 %}<span>&hellip;</span>{% endif %}
+    {% endfor %}
+    {% if pg.page < pg.pages %}<a href="{{ qs(page=pg.page + 1) }}" aria-label="Berikutnya">&raquo;</a>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro status_supplier(id, aktif, nama, kembali) %}
+<form method="post" action="{{ url_for('admin.supplier_status', id_=id) }}" class="satu-baris">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="kembali" value="{{ kembali }}">
+  <select class="status-sel {{ 'aktif' if aktif else 'nonaktif' }}" name="aktif" data-awal="{{ 1 if aktif else 0 }}" data-nama="{{ nama }}"
+          aria-label="Status supplier {{ nama }}"
+          onchange="var m = this.value === '0' ? 'Nonaktifkan' : 'Aktifkan kembali'; if (confirm(m + ' supplier ' + this.dataset.nama + '?')) { this.form.submit(); } else { this.value = this.dataset.awal; }">
+    <option value="1" {{ 'selected' if aktif }}>Aktif</option>
+    <option value="0" {{ 'selected' if not aktif }}>Nonaktif</option>
+  </select>
+</form>
+{% endmacro %}
+
+{% macro hapus(url, nama, jenis='data') %}
+<form method="post" action="{{ url }}" class="satu-baris" data-nama="{{ nama }}"
+      onsubmit="return confirm('Hapus {{ jenis }} ' + this.dataset.nama + '? Tindakan ini tidak dapat dibatalkan.')">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="ikon-aksi bahaya" title="Hapus" type="submit"><i class="fa-solid fa-trash"></i></button>
+</form>
+{% endmacro %}
+
+{% macro galat(err) %}
+{% if err %}<div class="pesan danger" role="alert"><ul>{% for e in err %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+{% endmacro %}

@@ -1,0 +1,24 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}{{ judul }}{% endblock %}
+{% block isi %}
+{{ k.judul(judul) }}
+<div class="grid-stat n4">{% for a, b in ring %}{{ k.kartu_isi(a, b, teks=b|string) }}{% endfor %}</div>
+<form class="filter" method="get">
+  {% if jenis != 'persediaan' %}
+  <input class="pil" type="date" name="dari" value="{{ dari }}">
+  <input class="pil" type="date" name="sampai" value="{{ sampai }}">
+  <button class="tombol pil">Tampilkan</button>
+  {% endif %}
+  <button class="tombol pil" name="format" value="pdf">Unduh PDF</button>
+  <button class="tombol pil" name="format" value="xlsx">Unduh Excel</button>
+</form>
+<section class="kartu tabel"><div class="gulir"><table class="data">
+  <thead><tr>{% for c in kolom %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for r in baris %}<tr>{% for v in r %}<td>{{ v|rupiah if loop.index0 in uang else v }}</td>{% endfor %}</tr>
+  {% else %}<tr><td colspan="{{ kolom|length }}" class="kosong">Tidak ada data.</td></tr>{% endfor %}
+  </tbody>
+</table></div></section>
+{% if total > 500 %}<p>Ditampilkan 500 dari {{ total }} baris. Unduh file untuk data lengkap.</p>{% endif %}
+{% endblock %}

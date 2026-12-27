@@ -1,0 +1,253 @@
+{% extends "layout.html" %}
+{% import "_komponen.html" as k %}
+{% block title %}{{ p.nama_proyek }}{% endblock %}
+{% block isi %}
+{% set boleh_kelola = session.role == 'admin' %}
+{% set boleh_kirim = session.role in ('admin', 'kasir') %}
+
+<div class="baris-judul">
+  <div class="judul-wrap">
+    <h1 class="judul-halaman">{{ p.nama_proyek }}</h1>
+    <p class="sub-halaman"><span class="mono">{{ p.kode_proyek }}</span> &middot; {{ p.nama_pic }} ({{ p.no_hp }}) &middot; <span class="lencana {{ p.status }}">{{ p.status }}</span></p>
+  </div>
+  <div class="aksi-judul">
+    <a class="tombol" href="{{ u('proyek_daftar') }}"><i class="fa-solid fa-arrow-left"></i> Daftar Proyek</a>
+    {% if boleh_kelola %}
+      <a class="tombol" href="{{ url_for('admin.proyek_ubah', id_=p.id_proyek) }}"><i class="fa-solid fa-pen"></i> Ubah</a>
+    {% endif %}
+    {% if boleh_kirim and p.status == 'Aktif' and ring.total_sisa > 0 %}
+      <a class="tombol utama" href="{{ u('proyek_kirim', id_=p.id_proyek) }}"><i class="fa-solid fa-truck-ramp-box"></i> Catat Pengiriman</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid-stat n4">
+  {{ k.kartu_isi('Progress Pengiriman', 0, 'hijau' if ring.total_item and ring.total_sisa == 0 else 'biru', ring.persen ~ '% (' ~ (ring.total_dikirim|ribuan) ~ '/' ~ (ring.total_diminta|ribuan) ~ ')') }}
+  {{ k.kartu_isi('Jadwal Terlambat', ring.terlambat, 'merah' if ring.terlambat else '') }}
+  {{ k.kartu_isi('Item Stok Kurang', ring.kurang, 'kuning' if ring.kurang else '') }}
+  {{ k.kartu_isi('Histori Surat Jalan', ring.jml_pengiriman) }}
+</div>
+
+<section class="kartu form-kartu lebar rincian">
+  <dl class="info">
+    <div><dt>Kode Proyek</dt><dd class="mono">{{ p.kode_proyek }}</dd></div>
+    <div><dt>Penanggung Jawab</dt><dd>{{ p.nama_pic }}</dd></div>
+    <div><dt>No. HP / WhatsApp</dt><dd class="tabular">{{ p.no_hp }}</dd></div>
+    <div><dt>Alamat Lokasi</dt><dd>{{ p.alamat_lokasi }}</dd></div>
+    <div><dt>Tanggal Mulai</dt><dd class="tabular">{{ p.tanggal_mulai|tgl }}</dd></div>
+    <div><dt>Target Selesai</dt><dd class="tabular">{{ p.target_selesai|tgl if p.target_selesai else '-' }}</dd></div>
+    <div><dt>Estimasi Nilai Kebutuhan</dt><dd class="tabular">{{ ring.nilai_estimasi|rupiah }}</dd></div>
+    <div><dt>Dibuat Oleh</dt><dd>{{ p.pembuat or '-' }}</dd></div>
+    <div><dt>Catatan</dt><dd style="font-weight:400">{{ p.catatan or '-' }}</dd></div>
+  </dl>
+  {% if boleh_kelola %}
+  <div class="baris-tombol" style="padding-top:16px;border-top:1px solid var(--border);justify-content:space-between">
+    <form method="post" action="{{ url_for('admin.proyek_status', id_=p.id_proyek) }}" class="form-inline-edit">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="ubahStatus" style="font-size:12px;font-weight:600;color:var(--ink-2)">Ubah Status:</label>
+      <select class="isian" id="ubahStatus" name="status" style="height:32px;padding:0 10px;width:auto">
+        {% for st in status_opsi %}<option value="{{ st }}" {{ 'selected' if p.status == st }}>{{ st }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="tombol kecil">Simpan Status</button>
+    </form>
+    {% if ring.jml_pengiriman == 0 %}
+    <form method="post" action="{{ url_for('admin.proyek_hapus', id_=p.id_proyek) }}" onsubmit="return confirm('Hapus proyek {{ p.nama_proyek }} beserta seluruh daftar barangnya?')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="tombol bahaya kecil"><i class="fa-solid fa-trash"></i> Hapus Proyek</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+
+{% if boleh_kelola %}
+<section class="kartu form-kartu lebar">
+  <h3 class="sub-judul" style="margin-top:0">Tambah Kebutuhan Barang &amp; Jadwal Kirim</h3>
+  <form method="post" action="{{ url_for('admin.proyek_item_tambah', id_=p.id_proyek) }}" autocomplete="off" id="formItem">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="baris-param">
+      <div class="medan" style="grid-column:span 2">
+        <label for="barangPilih">Barang</label>
+        <input class="isian" id="barangPilih" name="barang" list="daftarBarang" placeholder="Ketik kode atau nama barang..." required>
+        <small id="infoStokPilih">Pilih barang untuk melihat stok fisik dan harga saat ini.</small>
+      </div>
+      <div class="medan">
+        <label for="qty_diminta">Kuantitas Diminta</label>
+        <input class="isian" id="qty_diminta" name="qty_diminta" type="number" min="1" step="1" required placeholder="contoh: 50">
+      </div>
+      <div class="medan">
+        <label for="tanggal_target">Target Kirim</label>
+        <input class="isian" id="tanggal_target" name="tanggal_target" type="date" value="{{ hari_ini }}" required>
+      </div>
+      <div class="medan">
+        <label for="harga_satuan">Harga Satuan <small>(opsional)</small></label>
+        <input class="isian" id="harga_satuan" name="harga_satuan" type="number" min="0" step="any" placeholder="Otomatis harga jual">
+      </div>
+      <div class="medan" style="grid-column:span 2">
+        <label for="catatan_item">Catatan Item <small>(opsional)</small></label>
+        <input class="isian" id="catatan_item" name="catatan" maxlength="255" placeholder="contoh: Kirim tahap 1 pagi, cor lantai 1">
+      </div>
+      <div class="medan" style="justify-content:flex-end">
+        <button type="submit" class="tombol utama" style="height:38px"><i class="fa-solid fa-plus"></i> Tambah Jadwal</button>
+      </div>
+    </div>
+  </form>
+  <datalist id="daftarBarang">
+    {% for b in barang %}
+      <option value="{{ b.kode_barang }} | {{ b.nama_barang }}">Stok {{ b.stok }} {{ b.nama_satuan }} · {{ b.harga_jual|rupiah }}</option>
+    {% endfor %}
+  </datalist>
+</section>
+{% endif %}
+
+<section class="kartu tabel">
+  <div class="tabel-kepala">
+    <span>Daftar Kebutuhan &amp; Jadwal Pengiriman Bertahap ({{ items|length }} item)</span>
+    {% if boleh_kirim and p.status == 'Aktif' and ring.total_sisa > 0 %}
+      <a class="tombol utama kecil" href="{{ u('proyek_kirim', id_=p.id_proyek) }}"><i class="fa-solid fa-truck-ramp-box"></i> Catat Kirim Baru</a>
+    {% endif %}
+  </div>
+  <div class="gulir">
+    <table class="data">
+      <thead>
+        <tr>
+          <th>Barang</th>
+          <th>Target Kirim</th>
+          <th>Progress Kirim</th>
+          <th class="kn">Sisa</th>
+          <th class="kn">Stok Fisik</th>
+          <th>Status Kirim</th>
+          <th>Kesiapan Stok</th>
+          {% if boleh_kelola %}<th>Aksi</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+      {% for it in items %}
+        <tr class="{{ 'baris-selesai' if it.status_kirim == 'selesai' else ('baris-terlambat' if it.status_kirim == 'terlambat' else ('baris-kurang' if it.status_stok == 'kurang' else '')) }}">
+          <td class="sel-nama">
+            <b>{{ it.nama_barang }}</b>
+            <small><span class="mono">{{ it.kode_barang }}</span> &middot; {{ it.harga_satuan|rupiah }}/{{ it.nama_satuan }}{% if it.catatan %} &middot; {{ it.catatan }}{% endif %}</small>
+            {% if boleh_kelola %}
+            <details class="ubah-item">
+              <summary>Ubah jadwal / qty</summary>
+              <form method="post" action="{{ url_for('admin.proyek_item_ubah', id_=p.id_proyek, id_item=it.id_item) }}" class="form-inline-edit" style="margin-top:6px">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input class="isian" type="number" name="qty_diminta" min="{{ [1, it.qty_dikirim]|max }}" value="{{ it.qty_diminta }}" style="width:76px" title="Qty diminta">
+                <input class="isian" type="date" name="tanggal_target" value="{{ it.tanggal_target.isoformat() }}" title="Target kirim">
+                <input class="isian" type="text" name="catatan" value="{{ it.catatan or '' }}" placeholder="Catatan" style="width:140px">
+                <button type="submit" class="tombol kecil">Simpan</button>
+              </form>
+            </details>
+            {% endif %}
+          </td>
+          <td class="tabular">
+            <strong>{{ it.tanggal_target|tgl }}</strong>
+            {% if it.status_kirim == 'terlambat' %}
+              <br><small class="merah-teks">Lewat {{ it.terlambat_hari }} hari</small>
+            {% elif it.sisa > 0 and it.hari_selisih == 0 %}
+              <br><small class="kuning-teks">Hari ini</small>
+            {% endif %}
+          </td>
+          <td>
+            <div class="prog-wrap">
+              <div class="prog-bar">
+                <div class="prog-isi {{ 'ok' if it.sisa == 0 else ('bahaya' if it.status_kirim == 'terlambat' else ('peringatan' if it.status_stok == 'kurang' else '')) }}" style="width:{{ it.persen }}%"></div>
+              </div>
+              <div class="prog-meta">
+                <span>{{ it.qty_dikirim|ribuan }} / {{ it.qty_diminta|ribuan }} {{ it.nama_satuan }}</span>
+                <strong>{{ it.persen }}%</strong>
+              </div>
+            </div>
+          </td>
+          <td class="kn tebal">{{ it.sisa|ribuan }} {{ it.nama_satuan }}</td>
+          <td class="kn {{ 'merah-teks tebal' if it.status_stok == 'kurang' else '' }}">
+            {{ it.stok|ribuan }} {{ it.nama_satuan }}
+            {% if it.sisa > 0 and it.agregat_proyek > 1 and it.agregat_kurang > 0 %}
+              <br><small class="kuning-teks">Total {{ it.agregat_proyek }} proyek: butuh {{ it.agregat_sisa|ribuan }}</small>
+            {% endif %}
+          </td>
+          <td><span class="lencana {{ it.status_kirim }}">{{ it.label_kirim }}</span></td>
+          <td>
+            {% if it.status_stok == 'kurang' %}
+              <span class="lencana kurang">Kurang {{ it.kurang|ribuan }} {{ it.nama_satuan }}</span>
+            {% elif it.status_stok == 'aman' %}
+              <span class="lencana aman">Aman</span>
+            {% else %}
+              <span class="lencana selesai">Terkirim</span>
+            {% endif %}
+          </td>
+          {% if boleh_kelola %}
+          <td class="aksi">
+            {% if it.qty_dikirim == 0 %}
+              {{ k.hapus(url_for('admin.proyek_item_hapus', id_=p.id_proyek, id_item=it.id_item), it.nama_barang, 'item jadwal') }}
+            {% else %}
+              <span class="redup" title="Sudah ada pengiriman tercatat" style="font-size:11px">Terkunci</span>
+            {% endif %}
+          </td>
+          {% endif %}
+        </tr>
+      {% else %}
+        <tr><td colspan="{{ 8 if boleh_kelola else 7 }}" class="kosong">Belum ada item barang untuk proyek ini. Tambahkan di formulir di atas.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="kartu tabel">
+  <div class="tabel-kepala">
+    <span>Histori Pengiriman Bertahap / Surat Jalan ({{ pengiriman|length }})</span>
+  </div>
+  <div class="gulir">
+    <table class="data">
+      <thead><tr><th>No. Surat Jalan</th><th>Tanggal Kirim</th><th>Penerima</th><th class="kn">Jenis</th><th class="kn">Total Unit</th><th>Dicatat Oleh</th><th>Catatan</th><th>Aksi</th></tr></thead>
+      <tbody>
+      {% for pg in pengiriman %}
+        <tr>
+          <td class="mono">{{ pg.no_surat_jalan }}</td>
+          <td class="tabular">{{ pg.tanggal_kirim|tgl }}</td>
+          <td>{{ pg.penerima or '-' }}</td>
+          <td class="kn">{{ pg.jml_item|ribuan }}</td>
+          <td class="kn tebal">{{ pg.total_unit|ribuan }}</td>
+          <td>{{ pg.pencatat or '-' }}</td>
+          <td>{{ pg.catatan or '-' }}</td>
+          <td class="aksi">
+            <a class="tombol kecil" href="{{ u('proyek_surat_jalan', id_pengiriman=pg.id_pengiriman) }}"><i class="fa-solid fa-file-lines"></i> Surat Jalan</a>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="kosong">Belum ada histori pengiriman barang untuk proyek ini.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+{% block skrip %}
+{% if session.role == 'admin' %}
+<script>
+(function () {
+  var DATA = {{ peta|tojson }};
+  var inp = document.getElementById('barangPilih');
+  var info = document.getElementById('infoStokPilih');
+  var hrg = document.getElementById('harga_satuan');
+  if (!inp) return;
+  function updateInfo() {
+    var v = (inp.value || '').trim();
+    var kode = v.split('|')[0].trim();
+    var d = DATA[kode];
+    if (!d) {
+      info.textContent = 'Pilih barang untuk melihat stok fisik dan harga saat ini.';
+      info.className = '';
+      return;
+    }
+    info.textContent = 'Stok tersedia: ' + d.stok.toLocaleString('id-ID') + ' ' + d.satuan + ' · Harga jual: Rp' + Math.round(d.harga).toLocaleString('id-ID');
+    info.className = d.stok <= 0 ? 'merah-teks' : '';
+    if (!hrg.value) hrg.placeholder = Math.round(d.harga);
+  }
+  inp.addEventListener('input', updateInfo);
+  inp.addEventListener('change', updateInfo);
+})();
+</script>
+{% endif %}
+{% endblock %}
