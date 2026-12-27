@@ -1,9 +1,9 @@
 venv/
 __pycache__/
-*.py[cod]
 .env
 .secret_key
+*.pyc
 .idea/
 .vscode/
-*.log
 backup_*.sql
+static/img/Struk*.pdf
