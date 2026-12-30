@@ -7,7 +7,7 @@ from io import BytesIO
 import mysql.connector
 import openpyxl
 from openpyxl.styles import Font, PatternFill
-from flask import Blueprint, render_template, request, redirect, url_for, flash, session, send_file
+from flask import Blueprint, render_template, request, redirect, url_for, flash, session, send_file, jsonify
 
 import services as s
 import services_buku_penjualan as sb
@@ -95,15 +95,6 @@ def _form_barang():
 def _validasi_barang(d, kode_lama=None):
     """Mengembalikan (daftar_error, nilai_bersih). Aturan bisnis 1, 2, 3 pada SRS."""
     err, v = [], {}
-    if kode_lama is None:
-        kode = d["kode_barang"]
-        if not kode:
-            err.append("Kode barang wajib diisi.")
-        elif not KODE_RE.match(kode):
-            err.append("Kode barang hanya boleh huruf, angka, titik, minus, dan garis bawah (maksimal 20 karakter).")
-        elif query("SELECT 1 FROM barang WHERE kode_barang = %s", (kode,), one=True):
-            err.append("Error: Kode/Data sudah terdaftar")
-        v["kode_barang"] = kode
     nama = d["nama_barang"]
     if not nama:
         err.append("Nama barang wajib diisi.")
@@ -120,6 +111,12 @@ def _validasi_barang(d, kode_lama=None):
     if sat is None or not query("SELECT 1 FROM satuan WHERE id_satuan = %s", (sat,), one=True):
         err.append("Satuan wajib dipilih.")
     v["id_kategori"], v["id_satuan"] = kat, sat
+
+    if kode_lama is None and kat is not None:
+        kode = s.generate_kode_barang(kat)
+        if not kode:
+            err.append("Kategori belum memiliki kode kategori. Lengkapi kode kategori terlebih dahulu.")
+        v["kode_barang"] = kode or ""
 
     hb, hj = _num(d["harga_beli"]), _num(d["harga_jual"])
     if hb is None or hb < 0:
@@ -156,6 +153,14 @@ def barang_daftar():
                            kategori=s.opsi_kategori(), q=q, kat=kat, status=status)
 
 
+@bp.route("/api/kode-barang")
+def api_kode_barang():
+    kat_id = _int(request.args.get("id_kategori", ""))
+    if kat_id is None:
+        return jsonify({"kode_barang": ""})
+    return jsonify({"kode_barang": s.generate_kode_barang(kat_id) or ""})
+
+
 @bp.route("/barang/tambah", methods=["GET", "POST"])
 def barang_tambah():
     if request.method == "GET":
@@ -165,6 +170,10 @@ def barang_tambah():
     if not err:
         try:
             with transaksi() as cur:
+                kode_baru = s.generate_kode_barang(v["id_kategori"], cur=cur)
+                if not kode_baru:
+                    raise ValueError("Kode kategori tidak ditemukan.")
+                v["kode_barang"] = kode_baru
                 cur.execute(
                     """INSERT INTO barang (kode_barang, id_kategori, id_satuan, nama_barang,
                                            harga_beli, harga_jual, stok, stok_sesudah, stok_minimum)
@@ -177,10 +186,10 @@ def barang_tambah():
                                                      stok_sebelum, stok_sesudah, referensi)
                            VALUES (%s, NOW(), 'masuk', %s, 0, %s, 'STOK-AWAL')""",
                         (v["kode_barang"], v["stok"], v["stok"]))
-        except mysql.connector.errors.IntegrityError:
+        except (mysql.connector.errors.IntegrityError, ValueError):
             err.append("Error: Kode/Data sudah terdaftar")
         else:
-            flash("Data barang berhasil disimpan.", "success")
+            flash(f"Data barang berhasil disimpan dengan kode {v['kode_barang']}.", "success")
             return redirect(url_for("admin.barang_daftar"))
     return _form_barang_render("tambah", d, err)
 
@@ -366,6 +375,7 @@ def barang_impor():
 # ------------------------------------------------------------------ KATEGORI & SATUAN (F02)
 MASTER = {
     "kategori": dict(tabel="kategori", id="id_kategori", nama="nama_kategori", maks=100,
+                     kode="kode_kategori", kode_maks=10,
                      judul="Kategori Barang", tunggal="Kategori",
                      l_total="Total Kategori", l_aktif="Kategori Aktif", l_kosong="Kategori Tanpa Barang"),
     "satuan": dict(tabel="satuan", id="id_satuan", nama="nama_satuan", maks=50,
@@ -373,18 +383,24 @@ MASTER = {
                    l_total="Total Satuan", l_aktif="Satuan Aktif", l_kosong="Satuan Belum Digunakan"),
 }
 
+KODE_KAT_RE = re.compile(r"^[A-Za-z0-9_-]{1,10}$")
+
 
 def _master_daftar(jenis):
     c = MASTER[jenis]
     q = request.args.get("q", "").strip()
     status = request.args.get("status", "")
     having = {"aktif": "HAVING COUNT(b.kode_barang) > 0", "kosong": "HAVING COUNT(b.kode_barang) = 0"}.get(status, "")
+    kol_kode = f", t.{c['kode']} AS kode" if c.get("kode") else ""
+    grp_kode = f", t.{c['kode']}" if c.get("kode") else ""
+    where_q = f"(t.{c['nama']} LIKE %s OR t.{c['kode']} LIKE %s)" if c.get("kode") else f"t.{c['nama']} LIKE %s"
+    params_q = (s.like(q), s.like(q)) if c.get("kode") else (s.like(q),)
     rows = query(f"""
-        SELECT t.{c['id']} AS id, t.{c['nama']} AS nama, COUNT(b.kode_barang) AS jumlah
+        SELECT t.{c['id']} AS id, t.{c['nama']} AS nama{kol_kode}, COUNT(b.kode_barang) AS jumlah
         FROM {c['tabel']} t LEFT JOIN barang b ON b.{c['id']} = t.{c['id']}
-        WHERE t.{c['nama']} LIKE %s
-        GROUP BY t.{c['id']}, t.{c['nama']} {having}
-        ORDER BY t.{c['nama']}""", (s.like(q),))
+        WHERE {where_q}
+        GROUP BY t.{c['id']}, t.{c['nama']}{grp_kode} {having}
+        ORDER BY t.{c['nama']}""", params_q)
     ring = query(f"""
         SELECT COUNT(*) AS total, COALESCE(SUM(n > 0), 0) AS aktif, COALESCE(SUM(n = 0), 0) AS kosong
         FROM (SELECT t.{c['id']}, COUNT(b.kode_barang) AS n
@@ -398,16 +414,20 @@ def _master_daftar(jenis):
 def _master_form(jenis, id_=None):
     c = MASTER[jenis]
     baris = None
+    kol_kode = f", {c['kode']} AS kode" if c.get("kode") else ""
     if id_ is not None:
-        baris = query(f"SELECT {c['id']} AS id, {c['nama']} AS nama FROM {c['tabel']} WHERE {c['id']} = %s",
+        baris = query(f"SELECT {c['id']} AS id, {c['nama']} AS nama{kol_kode} FROM {c['tabel']} WHERE {c['id']} = %s",
                       (id_,), one=True)
         if not baris:
             flash(f"Data {c['tunggal'].lower()} tidak ditemukan.", "danger")
             return redirect(url_for(f"admin.{jenis}_daftar"))
     if request.method == "GET":
-        return render_template("master_form.html", jenis=jenis, c=c, nama=baris["nama"] if baris else "",
+        return render_template("master_form.html", jenis=jenis, c=c,
+                               nama=baris["nama"] if baris else "",
+                               kode=(baris.get("kode") or "") if baris else "",
                                err=[], ubah=baris is not None)
     nama = request.form.get("nama", "").strip()
+    kode = request.form.get("kode", "").strip().upper() if c.get("kode") else ""
     err = []
     if not nama:
         err.append(f"Nama {c['tunggal'].lower()} wajib diisi.")
@@ -416,13 +436,28 @@ def _master_form(jenis, id_=None):
     elif query(f"SELECT 1 FROM {c['tabel']} WHERE {c['nama']} = %s AND {c['id']} <> %s",
                (nama, id_ or 0), one=True):
         err.append("Error: Kode/Data sudah terdaftar")
+    if c.get("kode"):
+        if not kode:
+            err.append(f"Kode {c['tunggal'].lower()} wajib diisi.")
+        elif not KODE_KAT_RE.match(kode):
+            err.append(f"Kode {c['tunggal'].lower()} hanya boleh huruf, angka, minus, atau garis bawah (maksimal {c['kode_maks']} karakter).")
+        elif query(f"SELECT 1 FROM {c['tabel']} WHERE {c['kode']} = %s AND {c['id']} <> %s",
+                   (kode, id_ or 0), one=True):
+            err.append(f"Kode {c['tunggal'].lower()} '{kode}' sudah digunakan.")
     if err:
-        return render_template("master_form.html", jenis=jenis, c=c, nama=nama, err=err, ubah=baris is not None)
+        return render_template("master_form.html", jenis=jenis, c=c, nama=nama, kode=kode, err=err, ubah=baris is not None)
     with transaksi() as cur:
         if baris:
-            cur.execute(f"UPDATE {c['tabel']} SET {c['nama']} = %s WHERE {c['id']} = %s", (nama, id_))
+            if c.get("kode"):
+                cur.execute(f"UPDATE {c['tabel']} SET {c['nama']} = %s, {c['kode']} = %s WHERE {c['id']} = %s",
+                            (nama, kode, id_))
+            else:
+                cur.execute(f"UPDATE {c['tabel']} SET {c['nama']} = %s WHERE {c['id']} = %s", (nama, id_))
         else:
-            cur.execute(f"INSERT INTO {c['tabel']} ({c['nama']}) VALUES (%s)", (nama,))
+            if c.get("kode"):
+                cur.execute(f"INSERT INTO {c['tabel']} ({c['nama']}, {c['kode']}) VALUES (%s, %s)", (nama, kode))
+            else:
+                cur.execute(f"INSERT INTO {c['tabel']} ({c['nama']}) VALUES (%s)", (nama,))
     flash(f"Data {c['tunggal'].lower()} berhasil " + ("diperbarui." if baris else "disimpan."), "success")
     return redirect(url_for(f"admin.{jenis}_daftar"))
 

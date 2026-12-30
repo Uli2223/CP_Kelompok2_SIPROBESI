@@ -1,6 +1,33 @@
 {% extends "layout.html" %}
 {% import "_komponen.html" as k %}
 {% block title %}{{ 'Ubah' if mode == 'ubah' else 'Tambah' }} Data Barang{% endblock %}
+
+{% block skrip %}
+{% if mode == 'tambah' %}
+<script>
+  (function () {
+    var sel = document.getElementById('id_kategori');
+    var kode = document.getElementById('kode_barang');
+    if (!sel || !kode) return;
+    function muatKode() {
+      var idKat = sel.value;
+      if (!idKat) {
+        kode.value = '';
+        return;
+      }
+      fetch('{{ url_for("admin.api_kode_barang") }}?id_kategori=' + encodeURIComponent(idKat))
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          kode.value = data.kode_barang || '';
+        })
+        .catch(function () {});
+    }
+    sel.addEventListener('change', muatKode);
+    if (sel.value && !kode.value) muatKode();
+  })();
+</script>
+{% endif %}
+{% endblock %}
 {% block isi %}
 {{ k.judul(('Ubah' if mode == 'ubah' else 'Tambah') ~ ' Data Barang') }}
 {{ k.galat(err) }}
@@ -9,20 +36,21 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="baris-form">
       <div class="medan">
+        <label for="id_kategori">Kategori</label>
+        <select class="isian" id="id_kategori" name="id_kategori" required>
+          <option value="">Pilih kategori</option>
+          {% for c in kategori %}<option value="{{ c.id }}" {{ 'selected' if d.id_kategori|string == c.id|string }}>{{ c.nama }}{% if c.kode %} ({{ c.kode }}){% endif %}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="medan">
         <label for="kode_barang">Kode Barang</label>
         <input class="isian" id="kode_barang" name="kode_barang" maxlength="20" value="{{ d.kode_barang or '' }}"
-               {{ 'readonly' if mode == 'ubah' }} {{ 'required' if mode == 'tambah' }} placeholder="contoh: BB-105">
+               readonly placeholder="{{ 'Otomatis setelah memilih kategori' if mode == 'tambah' else '' }}">
+        {% if mode == 'tambah' %}<small>Dibuat otomatis berdasarkan kode kategori yang dipilih.</small>{% endif %}
       </div>
       <div class="medan">
         <label for="nama_barang">Nama Barang</label>
         <input class="isian" id="nama_barang" name="nama_barang" maxlength="100" value="{{ d.nama_barang or '' }}" required>
-      </div>
-      <div class="medan">
-        <label for="id_kategori">Kategori</label>
-        <select class="isian" id="id_kategori" name="id_kategori" required>
-          <option value="">Pilih kategori</option>
-          {% for c in kategori %}<option value="{{ c.id }}" {{ 'selected' if d.id_kategori|string == c.id|string }}>{{ c.nama }}</option>{% endfor %}
-        </select>
       </div>
       <div class="medan">
         <label for="id_satuan">Satuan</label>
@@ -61,4 +89,31 @@
     </div>
   </form>
 </section>
+{% endblock %}
+
+{% block skrip %}
+{% if mode == 'tambah' %}
+<script>
+  (function () {
+    var sel = document.getElementById('id_kategori');
+    var kode = document.getElementById('kode_barang');
+    if (!sel || !kode) return;
+    function muatKode() {
+      var idKat = sel.value;
+      if (!idKat) {
+        kode.value = '';
+        return;
+      }
+      fetch('{{ url_for("admin.api_kode_barang") }}?id_kategori=' + encodeURIComponent(idKat))
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          kode.value = data.kode_barang || '';
+        })
+        .catch(function () {});
+    }
+    sel.addEventListener('change', muatKode);
+    if (sel.value && !kode.value) muatKode();
+  })();
+</script>
+{% endif %}
 {% endblock %}
