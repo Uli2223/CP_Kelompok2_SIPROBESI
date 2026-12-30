@@ -183,7 +183,47 @@ def paginasi(total, page, per=15):
 
 
 def opsi_kategori():
-    return query("SELECT id_kategori AS id, nama_kategori AS nama FROM kategori ORDER BY nama_kategori")
+    return query("SELECT id_kategori AS id, nama_kategori AS nama, kode_kategori AS kode FROM kategori ORDER BY nama_kategori")
+
+
+def generate_kode_barang(id_kategori, cur=None):
+    """Hasilkan kode barang unik otomatis berdasarkan kode_kategori (format: KODE-001)."""
+    if cur is not None:
+        cur.execute("SELECT kode_kategori FROM kategori WHERE id_kategori = %s", (id_kategori,))
+        kat = cur.fetchone()
+    else:
+        kat = query("SELECT kode_kategori FROM kategori WHERE id_kategori = %s", (id_kategori,), one=True)
+    if not kat or not kat.get("kode_kategori"):
+        return None
+    pref = kat["kode_kategori"].strip().upper()
+    prefix_dash = f"{pref}-"
+    if cur is not None:
+        cur.execute("SELECT kode_barang FROM barang WHERE kode_barang LIKE %s", (prefix_dash + "%",))
+        rows = cur.fetchall()
+    else:
+        rows = query("SELECT kode_barang FROM barang WHERE kode_barang LIKE %s", (prefix_dash + "%",))
+    maks_num = 0
+    terpakai = set()
+    for r in rows:
+        kb = r["kode_barang"].upper()
+        terpakai.add(kb)
+        sisa = kb[len(prefix_dash):]
+        if sisa.isdigit():
+            maks_num = max(maks_num, int(sisa))
+    nomor = maks_num + 1
+    while True:
+        kandidat = f"{pref}-{nomor:03d}"
+        if len(kandidat) > 20:
+            kandidat = f"{pref}-{nomor}"
+        if kandidat not in terpakai:
+            if cur is not None:
+                cur.execute("SELECT 1 FROM barang WHERE kode_barang = %s", (kandidat,))
+                ada = cur.fetchone()
+            else:
+                ada = query("SELECT 1 FROM barang WHERE kode_barang = %s", (kandidat,), one=True)
+            if not ada:
+                return kandidat
+        nomor += 1
 
 
 def opsi_satuan():

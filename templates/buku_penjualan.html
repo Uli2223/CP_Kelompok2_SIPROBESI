@@ -6,19 +6,16 @@
 
 <div class="tab-filter" style="margin-bottom:14px">
   <a href="{{ url_for('admin.penjualan_daftar') }}">Penjualan Sistem (Kasir)</a>
-  <a class="aktif" href="{{ url_for('admin.buku_penjualan_daftar') }}">Buku Penjualan Asli ({{ ring.total_baris|ribuan }})</a>
+  <a class="aktif" href="{{ url_for('admin.buku_penjualan_daftar') }}">Buku Penjualan Asli</a>
 </div>
 
 <div class="catatan">
   <i class="fa-solid fa-circle-info"></i>
-  <span>Data ini disimpan <b>terpisah dari stok toko</b> agar catatan tulisan tangan yang belum selesai diperiksa (<b>{{ ring.perlu_cek|ribuan }}</b> baris bertanda <i>Perlu cek</i> dan <b>{{ ring.tgl_kosong|ribuan }}</b> baris tanpa tanggal) tidak mengacaukan jumlah stok, struk kasir, maupun perkiraan stok.</span>
+  <span>Data ini disimpan <b>terpisah dari stok toko</b> agar catatan buku penjualan tidak mengacaukan jumlah stok, struk kasir, maupun perkiraan stok.</span>
 </div>
 
-<div class="grid-stat n4">
+<div class="grid-stat">
   {{ k.stat('Total Omzet Tercatat', ring.total_omzet|rupiah, (ring.tgl_awal|tgl ~ ' – ' ~ ring.tgl_akhir|tgl) if ring.tgl_awal else 'Belum ada data') }}
-  {{ k.stat('Total Baris Buku', ring.total_baris|ribuan, ring.total_hari|ribuan ~ ' tanggal · ' ~ ring.harga_kosong|ribuan ~ ' tanpa nominal') }}
-  {{ k.stat('Nota Harian Unik', ring.total_nota|ribuan, 'Nomor nota reset per hari') }}
-  {{ k.stat('Status Verifikasi', ring.sudah_cek|ribuan ~ ' / ' ~ ring.total_baris|ribuan, ring.jelas|ribuan ~ ' Jelas · ' ~ ring.perlu_cek|ribuan ~ ' Perlu cek', 'fa-triangle-exclamation', 'kuning-ikon' if ring.perlu_cek else 'hijau-ikon') }}
 </div>
 
 <div class="split-2">
@@ -50,17 +47,7 @@
 </div>
 
 <form class="filter" method="get">
-  <input class="pil lebar" type="search" name="q" value="{{ q }}" placeholder="Cari barang, no. nota, atau nama foto...">
-  <select class="pil" name="keterbacaan" onchange="this.form.submit()">
-    <option value="">Semua Keterbacaan</option>
-    <option value="Jelas" {{ 'selected' if kb == 'Jelas' }}>Jelas</option>
-    <option value="Perlu cek" {{ 'selected' if kb == 'Perlu cek' }}>Perlu cek</option>
-  </select>
-  <select class="pil" name="cek" onchange="this.form.submit()">
-    <option value="">Semua Status Cek</option>
-    <option value="Tidak" {{ 'selected' if cek == 'Tidak' }}>Belum dicek</option>
-    <option value="Ya" {{ 'selected' if cek == 'Ya' }}>Sudah dicek</option>
-  </select>
+  <input class="pil lebar" type="search" name="q" value="{{ q }}" placeholder="Cari nama barang...">
   <label class="pil tgl">Dari <input type="date" name="dari" value="{{ dari }}" onchange="this.form.submit()"></label>
   <label class="pil tgl">Sampai <input type="date" name="sampai" value="{{ sampai }}" onchange="this.form.submit()"></label>
   <button class="tombol pil" type="submit">Cari</button>
@@ -74,13 +61,9 @@
         <tr>
           <th class="kn">Baris</th>
           <th>Tanggal</th>
-          <th>Nota</th>
           <th>Barang (Catatan Buku)</th>
           <th class="kn">Jumlah</th>
           <th class="kn">Total (Rp)</th>
-          <th>Keterbacaan</th>
-          <th>Verifikasi</th>
-          <th>Sumber Foto</th>
         </tr>
       </thead>
       <tbody>
@@ -88,31 +71,15 @@
         <tr>
           <td class="kn redup mono">{{ r.baris_excel }}</td>
           <td class="tabular">{% if r.tanggal_transaksi %}{{ r.tanggal_transaksi|tgl }}{% else %}<span class="redup">{{ r.tanggal_teks or '-' }}</span>{% endif %}</td>
-          <td class="mono">{{ r.no_nota or '-' }}{% if r.ref_nota %}<br><small class="redup">{{ r.ref_nota }}</small>{% endif %}</td>
           <td style="white-space:normal;min-width:190px">
             <strong>{{ r.nama_barang_buku or '(kosong)' }}</strong>
             {% if r.kode_barang_cocok %}<br><small class="redup">Cocok: <span class="mono">{{ r.kode_barang_cocok }}</span></small>{% endif %}
           </td>
           <td class="kn tabular">{{ r.jumlah_teks or '-' }}{% if r.satuan %} <small class="redup">{{ r.satuan }}</small>{% endif %}</td>
           <td class="kn tebal tabular">{% if r.total_rp is not none and r.total_rp > 0 %}{{ r.total_rp|rupiah }}{% else %}<span class="redup">-</span>{% endif %}</td>
-          <td>
-            <span class="lencana {{ 'aman' if r.keterbacaan == 'Jelas' else 'menipis' }}">{{ r.keterbacaan }}</span>
-          </td>
-          <td>
-            <form method="post" action="{{ url_for('admin.buku_penjualan_cek', id_=r.id_buku) }}" style="margin:0">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button type="submit" class="tombol kecil {{ 'utama' if r.sudah_dicek == 'Ya' else '' }}" title="Ubah status verifikasi">
-                <i class="fa-solid {{ 'fa-check' if r.sudah_dicek == 'Ya' else 'fa-circle-question' }}"></i>
-                {{ 'Dicek' if r.sudah_dicek == 'Ya' else 'Tandai' }}
-              </button>
-            </form>
-          </td>
-          <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ r.foto_sumber or '' }}">
-            <small class="redup">{{ r.foto_sumber or '-' }}</small>
-          </td>
         </tr>
       {% else %}
-        <tr><td colspan="9" class="kosong">Belum ada data buku penjualan yang cocok dengan filter.</td></tr>
+        <tr><td colspan="5" class="kosong">Belum ada data buku penjualan yang cocok dengan filter.</td></tr>
       {% endfor %}
       </tbody>
     </table>

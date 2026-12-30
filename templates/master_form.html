@@ -11,6 +11,13 @@
       <label for="nama">Nama {{ c.tunggal }}</label>
       <input class="isian" id="nama" name="nama" maxlength="{{ c.maks }}" value="{{ nama }}" required autofocus>
     </div>
+    {% if c.kode %}
+    <div class="medan">
+      <label for="kode">Kode {{ c.tunggal }}</label>
+      <input class="isian" id="kode" name="kode" maxlength="{{ c.kode_maks }}" value="{{ kode }}" placeholder="contoh: SMN, CAT, BB" style="text-transform:uppercase" required>
+      <small>Digunakan sebagai awalan kode barang otomatis (maksimal {{ c.kode_maks }} karakter, huruf/angka).</small>
+    </div>
+    {% endif %}
     <div class="baris-tombol">
       <button class="tombol utama" type="submit">Simpan</button>
       <a class="tombol pil" href="{{ url_for('admin.' ~ jenis ~ '_daftar') }}">Batal</a>
